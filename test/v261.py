@@ -120,6 +120,48 @@ with sync_playwright() as p:
         r=E(pg, r'''()=>{let s=0;for(let k=0;k<3;k++){S.forest.m=1e6;tick(1,false);s+=S.coins;} return {v:S.version,saw:S.buildings.sawmill.lvl,logs:canSell("logs"),ok:isFinite(S.coins)&&s>0&&isFinite(townStage())};}''')
         ok(r['ok'] and ver(r['v'])>=(2,61) and r['saw']==lvl and r['logs'] is False, f'a v{ver_s} save loads ({r})')
         pg.close()
+    # A v2.60 village of 25 kits at forest value ×50 must stay a village.
+    # The live run during load is still ×1, so the migration has to read the save's runCS.
+    def town_save(ver_s, cs, made, best=2, seen=2):
+        body={'version':ver_s,'coins':100,'runCS':cs,'lastSave':9000000000000,
+              'town':{'made':made,'stage':0,'best':best,'seen':seen},
+              'res':{'logs':15,'planks':4,'houses':0}}
+        return json.dumps(json.dumps(body))
+    READ=r'''()=>({made:S.town.made,stage:S.town.stage,name:townStageName(),pct:townPct(),
+      mult:+townMult().toFixed(4),cots:townLive().filter(p=>p.kind==="cot").length,
+      best:S.town.best,seen:S.town.seen,cs:S.runCS,v:S.version,logs:canSell("logs")})'''
+    pg=page(init='localStorage.setItem("timberTycoon_save_v1",'+town_save('2.60',50,25)+');')
+    r=E(pg, READ)
+    ok(r['v']=='2.61' and r['cs']==50 and r['made']==1250 and r['stage']==2 and r['name']=='Village'
+       and near(r['pct'],5) and near(r['mult'],1.05) and r['cots']==3 and r['best']==2 and r['seen']==2 and r['logs'] is False,
+       f'a v2.60 village of 25 kits at ×50 stays a village ({r})')
+    poisoned=E(pg, r'''()=>{const keep=S.runCS;S.runCS=7;
+      const norm={runCS:50,res:{},town:{made:25,stage:2,best:2,seen:2}};townNorm(norm);
+      const mig=TT.migrateSave({version:"2.60",runCS:50,coins:10,town:{made:25,stage:2,best:2,seen:2}});
+      const again=TT.migrateSave({version:"2.61",runCS:50,coins:10,town:{made:25,stage:0,best:0,seen:0}});
+      S.runCS=keep;
+      return {normStage:norm.town.stage,normMade:norm.town.made,
+        made:mig.town.made,stage:mig.town.stage,best:mig.town.best,ver:mig.version,
+        stayMade:again.town.made,stayStage:again.town.stage};}''')
+    ok(poisoned['normStage']==0 and poisoned['normMade']==25,
+       f'townNorm at ×50 scores 25 kits as an empty lot even when the live run is ×7 ({poisoned})')
+    ok(poisoned['made']==1250 and poisoned['stage']==2 and poisoned['best']==2 and poisoned['ver']=='2.61',
+       f'migrateSave raises 25 kits at ×50 to the village threshold ({poisoned})')
+    ok(poisoned['stayMade']==25 and poisoned['stayStage']==0,
+       f'a save already at 2.61 is not raised again ({poisoned})')
+    pg.close()
+    # ×1 saves keep the kit count they had. 10 is a hamlet, 25 a village, 250000 Timber Town.
+    for made, stage, name, cots, pct in ((10,1,'Hamlet',1,2.5),(25,2,'Village',3,5),(250000,6,'Timber Town',7,15)):
+        pg=page(init='localStorage.setItem("timberTycoon_save_v1",'+town_save('2.60',1,made,best=stage,seen=stage)+');')
+        r=E(pg, READ)
+        ok(r['made']==made and r['stage']==stage and r['name']==name and r['cots']==cots and near(r['pct'],pct) and r['cs']==1 and r['logs'] is False,
+           f'a ×1 v2.60 save with {made} kits stays {name} ({r})')
+        pg.close()
+    pg=page()
+    fresh=E(pg, READ)
+    ok(fresh['made']==0 and fresh['stage']==0 and fresh['name']=='Empty lot' and fresh['cs']==1 and fresh['v']=='2.61' and fresh['cots']==0 and fresh['logs'] is False,
+       f'a fresh run is still an empty lot at ×1 ({fresh})')
+    pg.close()
     # desktop 1280×800
     errs.clear(); missing.clear()
     pg=page(); E(pg, QUIET)

@@ -478,6 +478,7 @@ function migrateSave(o){
   if(typeof wsGrandfather==='function') wsGrandfather(o);
   if(typeof obNorm==='function') obNorm(o); else if(!o.ob||typeof o.ob!=='object') o.ob={st:'old',step:0};   // v2.38: saves from before the guide never show it
   if(typeof townNorm==='function') townNorm(o); else if(!o.town||typeof o.town!=='object') o.town={made:0,stage:0,best:0,seen:0};   // v2.55
+  if(typeof townKeepStage==='function') townKeepStage(o);   // v2.61: scaled kit counts must not drop a stage this save already reached
   o.version=VERSION;
   return o;
 }
@@ -506,7 +507,7 @@ function sanitizeState(s){
   if(!s.logi||typeof s.logi!=='object'||Array.isArray(s.logi)) s.logi={fk:0};s.logi.fk=Math.max(0,Math.min(10,Math.floor(+s.logi.fk||0)));   // v2.30
   {const b=s.logi.belt&&typeof s.logi.belt==='object'&&!Array.isArray(s.logi.belt)?s.logi.belt:{},o={};for(const k of ['sawmill','chipper','peeler','beamsaw']) o[k]=Math.max(0,Math.min(10,Math.floor(+b[k]||0)));s.logi.belt=o;}   // v2.31 belts (v2.30 saves have none)
   s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));   // v2.32 Drone Port (v2.31 saves have none)
-  if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village
+  if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village. v2.61: the stage follows s.runCS, not the run still in S
   return s;
 }
 

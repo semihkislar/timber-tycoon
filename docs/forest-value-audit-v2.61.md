@@ -18,6 +18,8 @@ These were still a fixed count. Each is now that count times forest value. Where
 
 The Village Green and Timber Town trophies still watch the stage, not a raw kit count. Their text now says the kit count is times forest value, so it is not stuck at 25 and 250,000 after a Replant.
 
+A save stamped below 2.61 keeps the stage it had under the old unscaled counts (1 / 25 / 250 / 2,500 / 25,000 / 250,000). If that stage is higher than the stage the same kit count earns at the save's forest value, `made` is raised to `townNeed` of the old stage at that `runCS`. Compared once, on the kit count as saved. A v2.60 village of 25 kits at ×50 loads as a village: 1,250 kits, +5% Town demand, and the same cottages. A ×1 save is unchanged, including made 10 (hamlet), 25 (village) and 250,000 (Timber Town). A new game is unchanged. A save already stamped 2.61 is left alone. While the save is loaded, `townNorm` and `townStageFor` use the save's `runCS`. The run sitting in memory is still the previous one, and reading `cs()` from it would score the village against the wrong multiplier.
+
 ## Already in proportion (unchanged)
 
 Checked at ×1 / ×50 / ×675. The ×1 column is the sticker. The later columns move with forest value, or they are not a coin sticker.

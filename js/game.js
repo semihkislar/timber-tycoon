@@ -479,6 +479,7 @@ function migrateSave(o){
   if(typeof wsGrandfather==='function') wsGrandfather(o);
   if(typeof obNorm==='function') obNorm(o); else if(!o.ob||typeof o.ob!=='object') o.ob={st:'old',step:0};   // v2.38: saves from before the guide never show it
   if(typeof townNorm==='function') townNorm(o); else if(!o.town||typeof o.town!=='object') o.town={made:0,stage:0,best:0,seen:0};   // v2.55
+  if(typeof townKeepStage==='function') townKeepStage(o);   // v2.61: scaled kit counts must not drop a stage this save already reached
   o.version=VERSION;
   return o;
 }
@@ -507,7 +508,7 @@ function sanitizeState(s){
   if(!s.logi||typeof s.logi!=='object'||Array.isArray(s.logi)) s.logi={fk:0};s.logi.fk=Math.max(0,Math.min(10,Math.floor(+s.logi.fk||0)));   // v2.30
   {const b=s.logi.belt&&typeof s.logi.belt==='object'&&!Array.isArray(s.logi.belt)?s.logi.belt:{},o={};for(const k of ['sawmill','chipper','peeler','beamsaw']) o[k]=Math.max(0,Math.min(10,Math.floor(+b[k]||0)));s.logi.belt=o;}   // v2.31 belts (v2.30 saves have none)
   s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));   // v2.32 Drone Port (v2.31 saves have none)
-  if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village
+  if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village. v2.61: the stage follows s.runCS, not the run still in S
   return s;
 }
 
@@ -8375,7 +8376,9 @@ function mktFleetDraw(ctx,objs,inView){
    nothing moves the camera on its own, and an offline catch-up does not toast.
    The sheet's Look button stays in the visible half-height sheet, above the toolbar.
    v2.61: a stage's kit count is that count times forest value. At ×1 the hamlet is still 1 kit
-   and Timber Town is still 250,000. After a Replant the same cottages wait on a matching pile of kits. */
+   and Timber Town is still 250,000. After a Replant the same cottages wait on a matching pile of kits.
+   A save from before that keeps the stage it already reached: its kit count is raised to the new
+   need for that stage, at the forest value stored on the save. */
 const TOWN_STAGES=[
   {n:0,name:'Empty lot',say:'A cleared lot by the south gate, waiting on the first house kit.'},
   {n:1,name:'Hamlet',say:'One timber-frame cottage, a garden and a tree.'},
@@ -8390,21 +8393,30 @@ const TOWN_ROAD=37.90;    // street centre: east of the lane, west of the cottag
 let townHide=false;
 let _twPcs=null, _twLooks=null;
 
+/* Forest value on the save being loaded. migrateSave and sanitizeState run while S is still
+   the previous run, so a stage read from cs() would use the wrong multiplier. */
+function townRunScale(o){
+  const c=o&&+o.runCS;
+  return c>0&&isFinite(c)?c:1;
+}
 /* Base kit counts stay in TOWN_STAGES. What the player has to finish is that count × forest value.
-   At ×1, townNeed(1) is 1 and townNeed(250000) is 250000. */
-function townNeed(n){
+   At ×1, townNeed(1) is 1 and townNeed(250000) is 250000.
+   Pass `scale` while loading a save. Omitted, the live run's cs() is used. */
+function townNeed(n, scale){
   n=+n||0; if(!(n>0)) return 0;
-  const c=typeof cs==='function'?cs():1;
-  const k=n*(c>0&&isFinite(c)?c:1);
+  let c=scale==null?(typeof cs==='function'?cs():1):+scale;
+  if(!(c>0)||!isFinite(c)) c=1;
+  const k=n*c;
   return k>0&&isFinite(k)?k:n;
 }
-function townStageFor(made){
+function townStageFor(made, scale){
   let s=0; made=+made; if(!(made>=0)||!isFinite(made)) made=0;
-  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=townNeed(TOWN_STAGES[i].n)) s=i;
+  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=townNeed(TOWN_STAGES[i].n, scale)) s=i;
   return s;
 }
 /* Repair a missing or damaged town on any save. An old save with houses already in stock
-   seeds `made` from that stock (never NaN). A finite `made` of 0 is a real empty run. */
+   seeds `made` from that stock (never NaN). A finite `made` of 0 is a real empty run.
+   The stage uses this save's runCS, not the run currently in memory. */
 function townNorm(o){
   const empty={made:0,stage:0,best:0,seen:0};
   if(!o||typeof o!=='object') return empty;
@@ -8414,7 +8426,7 @@ function townNorm(o){
   let made=bad?stock:+src.made;
   if(bad||typeof src.made!=='number'||!(src.made>=0)||!isFinite(src.made)) made=isFinite(stock)?stock:0;
   made=Math.min(1e15,made);
-  const stage=townStageFor(made);
+  const stage=townStageFor(made, townRunScale(o));
   let best=bad?stage:+src.best;
   if(bad||typeof src.best!=='number'||!(src.best>=0)||!isFinite(src.best)) best=stage;
   best=Math.max(stage,Math.min(TOWN_STAGES.length-1,Math.floor(best)));
@@ -8423,6 +8435,26 @@ function townNorm(o){
   seen=Math.max(0,Math.min(TOWN_STAGES.length-1,Math.floor(seen)));
   o.town={made,stage,best,seen};
   return o.town;
+}
+/* v2.61, once, for a save still stamped below 2.61. Stage thresholds now grow with forest value,
+   so 25 kits at ×50 used to be a village and would load as an empty lot. If the stage under the
+   old unscaled counts (1 / 25 / 250 / 2,500 / 25,000 / 250,000) is higher than under the scaled
+   ones, raise made to townNeed of that old stage at this save's runCS. Compared once, on the kit
+   count as saved: the raised count is not scored again. A ×1 save already matches, so 10, 25 and
+   250,000 stay put. A save already at 2.61 is left alone. */
+function townKeepStage(o){
+  if(!o||typeof o!=='object') return;
+  const v=String(o.version||'0').split('.').map(n=>parseInt(n,10)||0);
+  if((v[0]||0)>2||((v[0]||0)===2&&(v[1]||0)>=61)) return;
+  if(!o.town||typeof o.town!=='object'||Array.isArray(o.town)) return;
+  const made=+o.town.made;
+  if(!(made>=0)||!isFinite(made)) return;
+  const scale=townRunScale(o);
+  const oldS=townStageFor(made, 1);
+  if(!(oldS>townStageFor(made, scale))) return;
+  const need=townNeed(TOWN_STAGES[oldS].n, scale);
+  if(need>made) o.town.made=need;
+  townNorm(o);
 }
 function townState(){
   if(!S.town||typeof S.town!=='object'||Array.isArray(S.town)||!isFinite(S.town.made)||S.town.made<0) townNorm(S);
