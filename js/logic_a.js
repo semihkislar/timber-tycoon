@@ -1,6 +1,6 @@
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.60';
+const VERSION='2.61';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -216,7 +216,7 @@ function upApply(u,m,L){if(!(L>0)) return;if(L===1){u.apply(m);return;}const g=u
     if(typeof b==='boolean') o[f]=b; else if(a===0) o[f]+=b*g; else o[f]*=Math.max(.2,1+(b/a-1)*g);}}
 const EVENTS=[
   {id:'hotel',name:'🏨 Big Hotel Order',desc:'Chairs & Furniture sell for 3×!',dur:60,req:()=>bl('carpentry')>0,apply:m=>{m.price.chairs*=3;m.price.furniture*=3}},
-  {id:'storm',name:'⛈️ Storm!',desc:'A storm knocked down trees',dur:0,instant:()=>{const n=Math.max(40,logRate()*45);addRes('logs',n);return '+'+fmt(n)+' 🪵 logs collected!';}},
+  {id:'storm',name:'⛈️ Storm!',desc:'A storm knocked down trees',dur:0,instant:()=>{const n=Math.max(40*cs(),logRate()*45);addRes('logs',n);return '+'+fmt(n)+' 🪵 logs collected!';}},   // v2.61: the 40-log floor follows forest value. At ×1 it is still 40.
   {id:'termites',name:'🐜 Termites!',desc:'Collectors −25% while you fumigate',dur:30,bad:true,instant:()=>{const n=S.res.logs*0.05;S.res.logs-=n;return n>1?'Lost '+fmt(n)+' 🪵 from storage.':'';},apply:m=>m.colAll*=0.75},
   {id:'boom',name:'📈 Lumber Boom',desc:'All prices 2×!',dur:30,apply:m=>m.priceAll*=2},
   {id:'acorn',name:'🌰 Golden Acorn',desc:'Chopping power 10×!',dur:20,apply:m=>m.chop*=10},
@@ -349,8 +349,8 @@ const ACH=[
   {id:'sc_10',g:'sys',t:'silver',e:'🚢',n:'Seasoned Exporter',d:'Deliver 10 seasonal export contracts',p:()=>[(S.seas&&+S.seas.total)||0,10]},
   {id:'team12',g:'sys',t:'silver',e:'👥',n:'Full Payroll',d:'Have 12 staff on the team',p:()=>[(S.staff&&S.staff.team&&S.staff.team.length)||0,12]},
   // v2.55 south-gate village. best survives a Replant; progress stays finite on old saves.
-  {id:'town2',g:'sys',t:'bronze',e:'🏘️',n:'Village Green',d:'Grow a Village by the south gate (25 houses this run)',p:()=>[typeof townBest==='function'?townBest():0,2]},
-  {id:'town6',g:'sys',t:'gold',e:'⛪',n:'Timber Town',d:'Grow Timber Town by the south gate (250,000 houses this run)',p:()=>[typeof townBest==='function'?townBest():0,6]},
+  {id:'town2',g:'sys',t:'bronze',e:'🏘️',n:'Village Green',d:'Grow a Village by the south gate (25 house kits × forest value)',p:()=>[typeof townBest==='function'?townBest():0,2]},
+  {id:'town6',g:'sys',t:'gold',e:'⛪',n:'Timber Town',d:'Grow Timber Town by the south gate (250,000 house kits × forest value)',p:()=>[typeof townBest==='function'?townBest():0,6]},
   // v2.59 phase foremen. Missing staff and old saves report 0.
   {id:'fm1',g:'sys',t:'bronze',e:'🧢',n:'Shift Lead',d:'Promote a trained worker to phase foreman',p:()=>[typeof fmCount==='function'?fmCount():0,1]},
   {id:'fm3',g:'sys',t:'silver',e:'🏗️',n:'Three Shifts',d:'Have a foreman for Phase 1, 2 and 3',p:()=>[typeof fmCount==='function'?fmCount():0,3]},
@@ -533,8 +533,10 @@ function price(id){return RMAP[id].price*M.priceAll*M.price[id];}
 /* v2.20.1: logs are raw material only. They can't be sold, auto-sold, shipped or ordered; exports start at Phase 1. */
 function canSell(k){return k!=='logs';}   // (a function, not a table: freshState runs before this line)
 function saleValue(k){return canSell(k)?price(k):0;}
-/* Log Yard: holds ~3 min of collection (at least 600). When it is full the collectors stop felling (nothing is wasted, the forest is spared). */
-function logCap(){return Math.max(600,logRatePot()*180);}
+/* Log Yard: holds ~3 min of collection (at least 600 × forest value). When it is full the collectors stop felling
+   (nothing is wasted, the forest is spared). v2.61: the 600-log floor follows cs(), so a replanted tap is not bigger than the yard.
+   At ×1 the floor is still 600, and a crew whose rate already exceeds it is unchanged. */
+function logCap(){return Math.max(600*cs(),logRatePot()*180);}
 function yardRun(){return S&&isFinite(S.yardRun)?S.yardRun:1;}
 function yardFull(){return yardRun()<.95;}
 /* v2.40 Log Yard overflow: when the yard is full, the logs the collectors (and taps) bring in on top of it are no longer wasted.

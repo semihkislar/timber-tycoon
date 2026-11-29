@@ -19,7 +19,9 @@
    v2.60: the empty lot draws foundation outlines and a larger sign until the first kit.
    The name stays readable at phone fit zoom. A stage-up toast has a Look action;
    nothing moves the camera on its own, and an offline catch-up does not toast.
-   The sheet's Look button stays in the visible half-height sheet, above the toolbar. */
+   The sheet's Look button stays in the visible half-height sheet, above the toolbar.
+   v2.61: a stage's kit count is that count times forest value. At ×1 the hamlet is still 1 kit
+   and Timber Town is still 250,000. After a Replant the same cottages wait on a matching pile of kits. */
 const TOWN_STAGES=[
   {n:0,name:'Empty lot',say:'A cleared lot by the south gate, waiting on the first house kit.'},
   {n:1,name:'Hamlet',say:'One timber-frame cottage, a garden and a tree.'},
@@ -34,9 +36,17 @@ const TOWN_ROAD=37.90;    // street centre: east of the lane, west of the cottag
 let townHide=false;
 let _twPcs=null, _twLooks=null;
 
+/* Base kit counts stay in TOWN_STAGES. What the player has to finish is that count × forest value.
+   At ×1, townNeed(1) is 1 and townNeed(250000) is 250000. */
+function townNeed(n){
+  n=+n||0; if(!(n>0)) return 0;
+  const c=typeof cs==='function'?cs():1;
+  const k=n*(c>0&&isFinite(c)?c:1);
+  return k>0&&isFinite(k)?k:n;
+}
 function townStageFor(made){
   let s=0; made=+made; if(!(made>=0)||!isFinite(made)) made=0;
-  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=TOWN_STAGES[i].n) s=i;
+  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=townNeed(TOWN_STAGES[i].n)) s=i;
   return s;
 }
 /* Repair a missing or damaged town on any save. An old save with houses already in stock
@@ -196,9 +206,10 @@ function townFitSpan(){
 function townGoalText(){
   const made=townState().made, nx=townNext();
   if(!nx) return '';
-  const kits=nx.n===1?'house kit':'house kits';
+  const need=townNeed(nx.n);
+  const kits=need===1?'house kit':'house kits';
   const now=made<10&&made%1?(+made).toFixed(1):fmt(made);
-  return now+' / '+fmt(nx.n)+' '+kits+' → '+nx.name;
+  return now+' / '+fmt(need)+' '+kits+' → '+nx.name;
 }
 function townScreen(){const p=townFocusPt();return w2s(p[0],p[1]);}
 
@@ -643,7 +654,8 @@ function townNext(){
 }
 function townSheetHtml(){
   const s=townStage(), st=TOWN_STAGES[s], made=townState().made, nx=townNext();
-  const span=nx?nx.n-st.n:1, into=nx?Math.max(0,made-st.n):1, pct=nx?Math.max(0,Math.min(100,into/span*100)):100;
+  const need=nx?townNeed(nx.n):0, prev=townNeed(st.n);
+  const span=nx?Math.max(1e-9,need-prev):1, into=nx?Math.max(0,made-prev):1, pct=nx?Math.max(0,Math.min(100,into/span*100)):100;
   const cur='+'+townPctLabel()+'%', nxt=nx?'+'+((s+1)*2.5).toFixed(1).replace(/\.0$/,'')+'%':'at the cap';
   const goal=townGoalText();
   const src=(typeof BMAP!=='undefined'&&BMAP.framer&&BMAP.framer.name)||'Timber-frame Houses';
@@ -651,7 +663,7 @@ function townSheetHtml(){
     <div class="town-row"><span>Houses this run</span><b>${fmt(made, made<10&&made%1?1:0)}</b></div>
     ${goal?`<div class="town-goal">${goal}</div>`:''}
     <div class="pbar town-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="legend">${nx?`${fmt(Math.max(0,nx.n-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
+    <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
     <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p></div>

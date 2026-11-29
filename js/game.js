@@ -1,7 +1,7 @@
 /* Timber Tycoon bundle. Built by tools/build_js.py — edit js/*.js, then rebuild. */
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.60';
+const VERSION='2.61';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -217,7 +217,7 @@ function upApply(u,m,L){if(!(L>0)) return;if(L===1){u.apply(m);return;}const g=u
     if(typeof b==='boolean') o[f]=b; else if(a===0) o[f]+=b*g; else o[f]*=Math.max(.2,1+(b/a-1)*g);}}
 const EVENTS=[
   {id:'hotel',name:'🏨 Big Hotel Order',desc:'Chairs & Furniture sell for 3×!',dur:60,req:()=>bl('carpentry')>0,apply:m=>{m.price.chairs*=3;m.price.furniture*=3}},
-  {id:'storm',name:'⛈️ Storm!',desc:'A storm knocked down trees',dur:0,instant:()=>{const n=Math.max(40,logRate()*45);addRes('logs',n);return '+'+fmt(n)+' 🪵 logs collected!';}},
+  {id:'storm',name:'⛈️ Storm!',desc:'A storm knocked down trees',dur:0,instant:()=>{const n=Math.max(40*cs(),logRate()*45);addRes('logs',n);return '+'+fmt(n)+' 🪵 logs collected!';}},   // v2.61: the 40-log floor follows forest value. At ×1 it is still 40.
   {id:'termites',name:'🐜 Termites!',desc:'Collectors −25% while you fumigate',dur:30,bad:true,instant:()=>{const n=S.res.logs*0.05;S.res.logs-=n;return n>1?'Lost '+fmt(n)+' 🪵 from storage.':'';},apply:m=>m.colAll*=0.75},
   {id:'boom',name:'📈 Lumber Boom',desc:'All prices 2×!',dur:30,apply:m=>m.priceAll*=2},
   {id:'acorn',name:'🌰 Golden Acorn',desc:'Chopping power 10×!',dur:20,apply:m=>m.chop*=10},
@@ -350,8 +350,8 @@ const ACH=[
   {id:'sc_10',g:'sys',t:'silver',e:'🚢',n:'Seasoned Exporter',d:'Deliver 10 seasonal export contracts',p:()=>[(S.seas&&+S.seas.total)||0,10]},
   {id:'team12',g:'sys',t:'silver',e:'👥',n:'Full Payroll',d:'Have 12 staff on the team',p:()=>[(S.staff&&S.staff.team&&S.staff.team.length)||0,12]},
   // v2.55 south-gate village. best survives a Replant; progress stays finite on old saves.
-  {id:'town2',g:'sys',t:'bronze',e:'🏘️',n:'Village Green',d:'Grow a Village by the south gate (25 houses this run)',p:()=>[typeof townBest==='function'?townBest():0,2]},
-  {id:'town6',g:'sys',t:'gold',e:'⛪',n:'Timber Town',d:'Grow Timber Town by the south gate (250,000 houses this run)',p:()=>[typeof townBest==='function'?townBest():0,6]},
+  {id:'town2',g:'sys',t:'bronze',e:'🏘️',n:'Village Green',d:'Grow a Village by the south gate (25 house kits × forest value)',p:()=>[typeof townBest==='function'?townBest():0,2]},
+  {id:'town6',g:'sys',t:'gold',e:'⛪',n:'Timber Town',d:'Grow Timber Town by the south gate (250,000 house kits × forest value)',p:()=>[typeof townBest==='function'?townBest():0,6]},
   // v2.59 phase foremen. Missing staff and old saves report 0.
   {id:'fm1',g:'sys',t:'bronze',e:'🧢',n:'Shift Lead',d:'Promote a trained worker to phase foreman',p:()=>[typeof fmCount==='function'?fmCount():0,1]},
   {id:'fm3',g:'sys',t:'silver',e:'🏗️',n:'Three Shifts',d:'Have a foreman for Phase 1, 2 and 3',p:()=>[typeof fmCount==='function'?fmCount():0,3]},
@@ -534,8 +534,10 @@ function price(id){return RMAP[id].price*M.priceAll*M.price[id];}
 /* v2.20.1: logs are raw material only. They can't be sold, auto-sold, shipped or ordered; exports start at Phase 1. */
 function canSell(k){return k!=='logs';}   // (a function, not a table: freshState runs before this line)
 function saleValue(k){return canSell(k)?price(k):0;}
-/* Log Yard: holds ~3 min of collection (at least 600). When it is full the collectors stop felling (nothing is wasted, the forest is spared). */
-function logCap(){return Math.max(600,logRatePot()*180);}
+/* Log Yard: holds ~3 min of collection (at least 600 × forest value). When it is full the collectors stop felling
+   (nothing is wasted, the forest is spared). v2.61: the 600-log floor follows cs(), so a replanted tap is not bigger than the yard.
+   At ×1 the floor is still 600, and a crew whose rate already exceeds it is unchanged. */
+function logCap(){return Math.max(600*cs(),logRatePot()*180);}
 function yardRun(){return S&&isFinite(S.yardRun)?S.yardRun:1;}
 function yardFull(){return yardRun()<.95;}
 /* v2.40 Log Yard overflow: when the yard is full, the logs the collectors (and taps) bring in on top of it are no longer wasted.
@@ -3917,7 +3919,7 @@ function demOf(cid,k){const d=S.trade.dem[cid];return (d&&d[k])||1;}
 function spikeOn(cid,k){const s=S.trade.spike;return !!(s&&s.city===cid&&s.good===k&&s.ends>S.time);}
 function tradeMult(cid,k){const c=CMAP[cid];return (c.likes[k]||c.base)*demOf(cid,k)*(spikeOn(cid,k)?SPIKE_MULT:1)*M.trade;}
 function capSec(mode){return (mode==='ship'?80:45)*(1+.15*Math.max(0,harborLvl()-1));}
-function vesselCap(k,mode){return Math.max(20,prodRate(k)*capSec(mode));}
+function vesselCap(k,mode){return Math.max(20*cs(),prodRate(k)*capSec(mode));}   // v2.61: the 20-unit hold follows forest value. At ×1 it is still 20. Output above that still fills the hold.
 function tripTime(cid){return CMAP[cid].trip*M.tripSpd;}
 function buyHarbor(){const l=harborLvl();if(l>=HARBOR_MAX||!harborAvail()) return false;const c=harborCost();if(S.coins+1e-9<c) return false;
   S.coins-=c;S.trade.lvl=l+1;sfx('unlock');if(typeof harborPoof==='function') harborPoof();
@@ -4768,6 +4770,15 @@ function shPremium(d){d=d===undefined?(S.ship?S.ship.dock:1):d;return .02*(d-1);
 function shLoadF(s){s=s||S.ship;const base=(s.fork/2)*(1+.3*s.fspd)*(1+.6*s.crane);return typeof staffApplyLoadF==='function'?staffApplyLoadF(base):base;}
 function shForkSpeed(){const s=S.ship||shFresh();return 3.4*(1+.25*s.fspd)*(1+.15*s.crane);}   // v2.12 was a fixed 1.7
 function shCapSec(){return 18+4*(S.ship.dock-1);}            // a truck holds ~this many seconds of your sales
+/* v2.61: an idle dock used to fill a truck at 1 coin. That sticker ignores forest value. The floor is cs()
+   (1 on a first run). A live income still sizes the truck from shCapSec seconds of sales, and that term wins once it is larger. */
+function shBayCap(withStaff){
+  const c=cs(); const floor=c>0&&isFinite(c)?c:1;
+  let cap=(coinRate>0&&isFinite(coinRate)?coinRate:0)*shCapSec();
+  if(withStaff&&typeof staffApplyCap==='function') cap*=staffApplyCap(1);
+  if(!(cap>0)||!isFinite(cap)) cap=0;
+  return Math.max(floor,cap);
+}
 function shTimer(){return Math.max(20,45-2*S.ship.dock);}     // ...and leaves after this long even if it is not full
 /* v2.51: dock / forklift / loads / crane stickers stay exact on a first run. After a Replant, keptCoin.
    Seconds grow with the level, slower than the sticker, so a dearer step never costs less. */
@@ -4812,7 +4823,7 @@ function shAbandon(){const s=shState();if(!s.contract) return false;s.contract=n
 function shipTick(dt,sold,earned,offline){
   const s=shState();while(s.bays.length<shBays()) s.bays.push({v:0,t:0});s.bays.length=shBays();
   // bays: fill with sales (split across bays, faster with a better loading factor), depart when full or on the timer
-  const cap=Math.max(1,coinRate*shCapSec()*(typeof staffApplyCap==='function'?staffApplyCap(1):1)),lf=Math.min(1,.55+.45*shLoadF()/2);
+  const cap=shBayCap(true),lf=Math.min(1,.55+.45*shLoadF()/2);
   for(const b of s.bays){b.v+=earned/s.bays.length*lf;b.t+=dt;
     if(b.v>=cap||(b.t>=shTimer()&&b.v>0)){s.stats.trucks++;b.v=0;b.t=0;if(!offline) scene.shipDeparted=(scene.shipDeparted||0)+1;}}
   // contracts
@@ -4861,7 +4872,7 @@ function updateShip(){
       $('shAc').onclick=()=>{if(shAccept()){shSig='';haptic&&haptic(8);render();}};$('shSk').onclick=()=>{shSkip();shSig='';render();};}
     else cn.innerHTML=`<div class="sh-con idle">No contract on offer right now — a new one arrives soon. Contracts need products you are selling.</div>`;
   }
-  const cap=Math.max(1,coinRate*shCapSec());
+  const cap=shBayCap(false);
   s.bays.forEach((b,k)=>{const e=$('shB'+k);if(e) e.style.width=Math.min(100,b.v/cap*100).toFixed(1)+'%';const t=$('shT'+k);if(t) t.textContent=b.v>=cap*.999?'departing':`${Math.round(Math.min(1,b.v/cap)*100)}% · ${fmtTime(Math.max(0,shTimer()-b.t))}`;});
   const tr=$('shTrucks');if(tr) tr.textContent=fmt(s.stats.trucks);
   if(typeof logiUpdate==='function') logiUpdate();
@@ -4873,7 +4884,7 @@ function updateShip(){
 }
 /* ---------- scene: load bar + timer over the docked truck, crane gantry, extra bays ---------- */
 function shipOverlay(ctx,showTags){if(!S.ship) return;const s=S.ship;const tk=scene.dockTrucks.find(v=>v.li===3);if(!tk||!s.bays.length) return;
-  const cap=Math.max(1,coinRate*shCapSec()),b=s.bays[0],k=Math.min(1,b.v/cap);const p=P(DOCKB[0],DOCKB[1],62),[sx,sy]=w2s(p[0],p[1]);
+  const cap=shBayCap(false),b=s.bays[0],k=Math.min(1,b.v/cap);const p=P(DOCKB[0],DOCKB[1],62),[sx,sy]=w2s(p[0],p[1]);
   const w=58,h=7;ctx.fillStyle='rgba(43,27,14,.78)';rr(ctx,sx-w/2-4,sy-h/2-4,w+8,h+8,6);ctx.fill();ctx.fillStyle='#4a3a2a';rr(ctx,sx-w/2,sy-h/2,w,h,3);ctx.fill();
   ctx.fillStyle=k>.95?'#7ad04a':'#f5c84c';rr(ctx,sx-w/2,sy-h/2,Math.max(3,w*k),h,3);ctx.fill();
   if(showTags){ctx.font='800 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff6e0';ctx.fillText(`${shBays()>1?shBays()+' bays · ':''}${fmtTime(Math.max(0,shTimer()-b.t))}`,sx,sy-13);}
@@ -8362,7 +8373,9 @@ function mktFleetDraw(ctx,objs,inView){
    v2.60: the empty lot draws foundation outlines and a larger sign until the first kit.
    The name stays readable at phone fit zoom. A stage-up toast has a Look action;
    nothing moves the camera on its own, and an offline catch-up does not toast.
-   The sheet's Look button stays in the visible half-height sheet, above the toolbar. */
+   The sheet's Look button stays in the visible half-height sheet, above the toolbar.
+   v2.61: a stage's kit count is that count times forest value. At ×1 the hamlet is still 1 kit
+   and Timber Town is still 250,000. After a Replant the same cottages wait on a matching pile of kits. */
 const TOWN_STAGES=[
   {n:0,name:'Empty lot',say:'A cleared lot by the south gate, waiting on the first house kit.'},
   {n:1,name:'Hamlet',say:'One timber-frame cottage, a garden and a tree.'},
@@ -8377,9 +8390,17 @@ const TOWN_ROAD=37.90;    // street centre: east of the lane, west of the cottag
 let townHide=false;
 let _twPcs=null, _twLooks=null;
 
+/* Base kit counts stay in TOWN_STAGES. What the player has to finish is that count × forest value.
+   At ×1, townNeed(1) is 1 and townNeed(250000) is 250000. */
+function townNeed(n){
+  n=+n||0; if(!(n>0)) return 0;
+  const c=typeof cs==='function'?cs():1;
+  const k=n*(c>0&&isFinite(c)?c:1);
+  return k>0&&isFinite(k)?k:n;
+}
 function townStageFor(made){
   let s=0; made=+made; if(!(made>=0)||!isFinite(made)) made=0;
-  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=TOWN_STAGES[i].n) s=i;
+  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=townNeed(TOWN_STAGES[i].n)) s=i;
   return s;
 }
 /* Repair a missing or damaged town on any save. An old save with houses already in stock
@@ -8539,9 +8560,10 @@ function townFitSpan(){
 function townGoalText(){
   const made=townState().made, nx=townNext();
   if(!nx) return '';
-  const kits=nx.n===1?'house kit':'house kits';
+  const need=townNeed(nx.n);
+  const kits=need===1?'house kit':'house kits';
   const now=made<10&&made%1?(+made).toFixed(1):fmt(made);
-  return now+' / '+fmt(nx.n)+' '+kits+' → '+nx.name;
+  return now+' / '+fmt(need)+' '+kits+' → '+nx.name;
 }
 function townScreen(){const p=townFocusPt();return w2s(p[0],p[1]);}
 
@@ -8986,7 +9008,8 @@ function townNext(){
 }
 function townSheetHtml(){
   const s=townStage(), st=TOWN_STAGES[s], made=townState().made, nx=townNext();
-  const span=nx?nx.n-st.n:1, into=nx?Math.max(0,made-st.n):1, pct=nx?Math.max(0,Math.min(100,into/span*100)):100;
+  const need=nx?townNeed(nx.n):0, prev=townNeed(st.n);
+  const span=nx?Math.max(1e-9,need-prev):1, into=nx?Math.max(0,made-prev):1, pct=nx?Math.max(0,Math.min(100,into/span*100)):100;
   const cur='+'+townPctLabel()+'%', nxt=nx?'+'+((s+1)*2.5).toFixed(1).replace(/\.0$/,'')+'%':'at the cap';
   const goal=townGoalText();
   const src=(typeof BMAP!=='undefined'&&BMAP.framer&&BMAP.framer.name)||'Timber-frame Houses';
@@ -8994,7 +9017,7 @@ function townSheetHtml(){
     <div class="town-row"><span>Houses this run</span><b>${fmt(made, made<10&&made%1?1:0)}</b></div>
     ${goal?`<div class="town-goal">${goal}</div>`:''}
     <div class="pbar town-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="legend">${nx?`${fmt(Math.max(0,nx.n-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
+    <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
     <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p></div>

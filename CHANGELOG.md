@@ -5,6 +5,33 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.61] — 2026-11-29
+
+**Forest-value price audit, and tests that do not depend on the clock.** A few counts were still the first-run sticker after a Replant. They now follow forest value, and at ×1 they are the v2.60 numbers. The suites that drifted under load now run on a seeded random and a fixed number of ticks. A save from v2.60 still loads. The first minutes of a run match v2.60. Logs stay raw material and are never sold.
+
+### Fixed
+- **Storm logs.** A storm with no crew was +40 logs. It is now `max(40 × forest value, 45 seconds of the log rate)`. At ×1 it is still 40. At ×50 / ×675 the floor is 2,000 / 27,000.
+- **Log Yard.** The empty-crew floor was 600 logs. It is now `max(600 × forest value, 3 minutes of collectors)`. At ×1 it is still 600. At ×50 / ×675 the floor is 30,000 / 405,000.
+- **Shipping trucks.** An idle dock filled a truck at 1 coin. The floor is forest value (1 / 50 / 675). Seconds of sales still set the size once that is larger, so a dock doing 1,000 coins/s is still an 18-second truck.
+- **Vessel holds.** The minimum cargo was 20 units. It is now `max(20 × forest value, seconds of that good)`. At ×1 it is still 20. At ×50 / ×675 the floor is 1,000 / 13,500.
+- **The village.** Hamlet through Timber Town asked for 1, 25, 250, 2,500, 25,000 and 250,000 house kits on every run. Each stage now asks for that many times forest value (`townNeed`). At ×1 the sign still reads "0 / 1 house kit → Hamlet". At ×50 it reads 50. The cottages and the +2.5% Town demand per stage are unchanged. The two town trophies still watch the stage, and their text says the kit count is times forest value.
+
+The full table, including everything that was already in proportion, is in `docs/forest-value-audit-v2.61.md`.
+
+### Changed
+- `test/v2201.py`, `test/v2151.py`, `test/v226.py`, `test/v229.py` and `test/v232.py` no longer share the wall clock with the 100 ms loop. The bot sims run in one seeded pass. The advisor scene steps a fixed number of frames. The drone frame check keeps the same 20% + 1 ms limit and repeats a noisy sample up to three times.
+- A pull request runs `python3 tools/build_js.py --check` and `python3 test/v261.py`. The Pages workflow is unchanged.
+
+### Added
+- `test/v261.py`. Release shots in `screenshots/history/v2.61/`.
+
+### Unchanged
+Recipes, unit sell prices, Research points, the Seed Shop, the 40-log first Sawmill, and the +2% trophy bonus. Buildings, staff, insurance, the Fire Station, axes, the newer lines and foremen were already scaled. A save from v2.60, v2.59, v2.55, v2.39 or v2.24 still loads. The first minutes of a run match v2.60.
+
+### Next ideas
+- Research specialist branches: a capstone choice at tier 5, re-picked on Replant.
+- Photo mode stays dropped. It is not part of this release and is not next.
+
 ## [2.60] — 2026-11-28
 
 **Find the village.** The south-gate lot is on the location list from the start, the Market line opens it, and an empty lot reads as house plots instead of a speck. The wide view leaves the cottages above the toolbar once the first one exists. A save from v2.59 still loads. The first minutes of a run match v2.59.

@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 import sys,os,json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _server import URL,ver
+from _pace import STOP, ready, paint
 FAILS=[]
 def ok(c,msg):
     print(('PASS ' if c else 'FAIL ')+msg,flush=True)
@@ -21,9 +22,9 @@ with sync_playwright() as p:
     def page(dev=None,tag='',init=CLEAR):
         if dev: d=dict(p.devices[dev]); d.pop('default_browser_type',None); ctx=b.new_context(**d,service_workers='block')
         else: ctx=b.new_context(viewport={'width':1280,'height':800},service_workers='block')
-        ctx.add_init_script(init); pg=ctx.new_page()
+        ctx.add_init_script(STOP+init); pg=ctx.new_page()
         pg.on('pageerror',lambda e: errs.append(f'{tag}{e}')); pg.on('console',lambda m: errs.append(f'{tag}console: {m.text}') if m.type=='error' else None)
-        pg.goto(URL); pg.wait_for_timeout(1300); return ctx,pg
+        pg.goto(URL); ready(pg); return ctx,pg
     E=lambda pg,js: pg.evaluate(js)
     ctx,pg=page(); E(pg,QUIET)
     ok(ver(E(pg,'TT.VERSION'))>=(2,29),f"VERSION >= 2.29 ({E(pg,'TT.VERSION')})")
@@ -61,19 +62,19 @@ with sync_playwright() as p:
     ok(E(pg,'TT.curSheet')=='crew','…and its button opens the Crew sheet')
     E(pg,"closeSheet()")
     # ---- scene badges (desktop: short pill) ----
-    E(pg,PILLSPY); E(pg,"TT.fitCamera(true);window._pl=[]"); pg.wait_for_timeout(500)
+    E(pg,PILLSPY); E(pg,"TT.fitCamera(true);window._pl=[];for(let i=0;i<30;i++) stepScene(1/60);")
     r=E(pg,"window._pl.filter(t=>t.startsWith('⏳'))")
     ok(any('Planks' in x for x in r) and any('Logs' in x for x in r),f'desktop scene shows "⏳ waiting on" pills ({sorted(set(r))[:4]})')
     # ---- supply flow summary ----
-    E(pg,SC_B); E(pg,"toggleFlow(true)"); pg.wait_for_timeout(900)
+    E(pg,SC_B); E(pg,"toggleFlow(true);TT.render();"); paint(pg, 2)
     lg=pg.locator('#flowLegend').inner_text()
     ok('Top bottlenecks' in lg and 'Planks' in lg and 'Upgrade the Sawmill' in lg,f'Supply Flow lists the top bottlenecks ({lg[:200]!r})')
-    E(pg,"window._row=document.querySelector('#flowLegend .adv-row')"); 
-    for i in range(3): E(pg,"S.res.logs=1e9;tick(.5,false)"); pg.wait_for_timeout(400)
+    E(pg,"window._row=document.querySelector('#flowLegend .adv-row')")
+    E(pg,"for(let i=0;i<3;i++){S.res.logs=1e9;tick(.5,false);} TT.render();")
     ok(E(pg,"window._row===document.querySelector('#flowLegend .adv-row')&&window._row.isConnected"),'summary rows stay the same nodes while the numbers update (taps never miss)')
     pg.locator('#flowLegend .adv-row').first.click(); pg.wait_for_timeout(700)
     ok(E(pg,"[TT.curSheet,TT.sheetBld]")==['bld','sawmill'],'tapping a bottleneck jumps to the building to upgrade')
-    E(pg,"closeSheet();for(const b of BUILDINGS) S.buildings[b.id].lvl=0;S.buildings.sawmill.lvl=1;S.res.logs=1e9;for(let i=0;i<10;i++) tick(1,false);advList(true)"); pg.wait_for_timeout(900)
+    E(pg,"closeSheet();for(const b of BUILDINGS) S.buildings[b.id].lvl=0;S.buildings.sawmill.lvl=1;S.res.logs=1e9;for(let i=0;i<10;i++) tick(1,false);advList(true);TT.render();")
     ok('No bottlenecks' in pg.locator('#flowLegend').inner_text(),'a fed factory says so')
     E(pg,"toggleFlow(false)")
     # ---- old save: renamed upgrade/research keep their effects ----
@@ -95,10 +96,10 @@ with sync_playwright() as p:
           return {dock:s.map(Math.round),label:lt.map(Math.round),inView:s[0]>10&&s[0]<W-10&&s[1]>tb&&s[1]<H-bb,under,lots:lots.every(x=>x)};})()""")
         ok(r['inView'] and not r['under'] and r['lots'],f'{tag}: fit view frames every lot and the Shipping dock, clear of the side buttons ({r})')
         # calm phone badges: icons, not pills
-        E(pg,SC_B); E(pg,PILLSPY); E(pg,"TT.fitCamera(true);window._pl=[]"); pg.wait_for_timeout(500)
+        E(pg,SC_B); E(pg,PILLSPY); E(pg,"TT.fitCamera(true);window._pl=[];for(let i=0;i<30;i++) stepScene(1/60);")
         r=E(pg,"window._pl.filter(t=>t.startsWith('⏳'))")
         ok(r==[],f'{tag}: phone scene uses quiet icon badges, no text pills ({r[:3]})')
-        E(pg,"toggleFlow(true)"); pg.wait_for_timeout(900)
+        E(pg,"toggleFlow(true);TT.render();"); paint(pg, 2)
         q=E(pg,"(()=>{const l=document.getElementById('flowLegend').getBoundingClientRect(),r=[...document.querySelectorAll('#flowLegend .adv-row')].map(e=>e.getBoundingClientRect());return {l:[l.left,l.right],w:innerWidth,rows:r.map(x=>Math.round(x.height))};})()")
         ok(q['l'][0]>=0 and q['l'][1]<=q['w'] and q['rows'] and min(q['rows'])>=34 and len(q['rows'])<=2,f'{tag}: bottleneck list fits the screen, ≤2 rows, finger-sized ({q})')
         lg=pg.locator('#flowLegend .adv-row').first.inner_text()
