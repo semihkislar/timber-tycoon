@@ -121,7 +121,7 @@ with sync_playwright() as p:
       for(const b of BUILDINGS) S.buildings[b.id].on=false;
       S.autosell.planks=false; const out=[];
       for(const cs of [1,50,675]){
-        S.runCS=cs; S.town.made=250000; townStage(); M=computeMods();
+        S.runCS=cs; S.town.made=townNeed(TOWN_STAGES[6].n); townStage(); M=computeMods();
         S.res.planks=1000; const c0=S.coins; const v=sellAll("planks");
         out.push({cs, v, ratio:v/(1000*price("planks")), finite:isFinite(v)&&v>1000*price("planks")*1.1});
       }

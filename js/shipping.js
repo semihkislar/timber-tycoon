@@ -28,6 +28,15 @@ function shPremium(d){d=d===undefined?(S.ship?S.ship.dock:1):d;return .02*(d-1);
 function shLoadF(s){s=s||S.ship;const base=(s.fork/2)*(1+.3*s.fspd)*(1+.6*s.crane);return typeof staffApplyLoadF==='function'?staffApplyLoadF(base):base;}
 function shForkSpeed(){const s=S.ship||shFresh();return 3.4*(1+.25*s.fspd)*(1+.15*s.crane);}   // v2.12 was a fixed 1.7
 function shCapSec(){return 18+4*(S.ship.dock-1);}            // a truck holds ~this many seconds of your sales
+/* v2.61: an idle dock used to fill a truck at 1 coin. That sticker ignores forest value. The floor is cs()
+   (1 on a first run). A live income still sizes the truck from shCapSec seconds of sales, and that term wins once it is larger. */
+function shBayCap(withStaff){
+  const c=cs(); const floor=c>0&&isFinite(c)?c:1;
+  let cap=(coinRate>0&&isFinite(coinRate)?coinRate:0)*shCapSec();
+  if(withStaff&&typeof staffApplyCap==='function') cap*=staffApplyCap(1);
+  if(!(cap>0)||!isFinite(cap)) cap=0;
+  return Math.max(floor,cap);
+}
 function shTimer(){return Math.max(20,45-2*S.ship.dock);}     // ...and leaves after this long even if it is not full
 /* v2.51: dock / forklift / loads / crane stickers stay exact on a first run. After a Replant, keptCoin.
    Seconds grow with the level, slower than the sticker, so a dearer step never costs less. */
@@ -72,7 +81,7 @@ function shAbandon(){const s=shState();if(!s.contract) return false;s.contract=n
 function shipTick(dt,sold,earned,offline){
   const s=shState();while(s.bays.length<shBays()) s.bays.push({v:0,t:0});s.bays.length=shBays();
   // bays: fill with sales (split across bays, faster with a better loading factor), depart when full or on the timer
-  const cap=Math.max(1,coinRate*shCapSec()*(typeof staffApplyCap==='function'?staffApplyCap(1):1)),lf=Math.min(1,.55+.45*shLoadF()/2);
+  const cap=shBayCap(true),lf=Math.min(1,.55+.45*shLoadF()/2);
   for(const b of s.bays){b.v+=earned/s.bays.length*lf;b.t+=dt;
     if(b.v>=cap||(b.t>=shTimer()&&b.v>0)){s.stats.trucks++;b.v=0;b.t=0;if(!offline) scene.shipDeparted=(scene.shipDeparted||0)+1;}}
   // contracts
@@ -121,7 +130,7 @@ function updateShip(){
       $('shAc').onclick=()=>{if(shAccept()){shSig='';haptic&&haptic(8);render();}};$('shSk').onclick=()=>{shSkip();shSig='';render();};}
     else cn.innerHTML=`<div class="sh-con idle">No contract on offer right now — a new one arrives soon. Contracts need products you are selling.</div>`;
   }
-  const cap=Math.max(1,coinRate*shCapSec());
+  const cap=shBayCap(false);
   s.bays.forEach((b,k)=>{const e=$('shB'+k);if(e) e.style.width=Math.min(100,b.v/cap*100).toFixed(1)+'%';const t=$('shT'+k);if(t) t.textContent=b.v>=cap*.999?'departing':`${Math.round(Math.min(1,b.v/cap)*100)}% · ${fmtTime(Math.max(0,shTimer()-b.t))}`;});
   const tr=$('shTrucks');if(tr) tr.textContent=fmt(s.stats.trucks);
   if(typeof logiUpdate==='function') logiUpdate();
@@ -133,7 +142,7 @@ function updateShip(){
 }
 /* ---------- scene: load bar + timer over the docked truck, crane gantry, extra bays ---------- */
 function shipOverlay(ctx,showTags){if(!S.ship) return;const s=S.ship;const tk=scene.dockTrucks.find(v=>v.li===3);if(!tk||!s.bays.length) return;
-  const cap=Math.max(1,coinRate*shCapSec()),b=s.bays[0],k=Math.min(1,b.v/cap);const p=P(DOCKB[0],DOCKB[1],62),[sx,sy]=w2s(p[0],p[1]);
+  const cap=shBayCap(false),b=s.bays[0],k=Math.min(1,b.v/cap);const p=P(DOCKB[0],DOCKB[1],62),[sx,sy]=w2s(p[0],p[1]);
   const w=58,h=7;ctx.fillStyle='rgba(43,27,14,.78)';rr(ctx,sx-w/2-4,sy-h/2-4,w+8,h+8,6);ctx.fill();ctx.fillStyle='#4a3a2a';rr(ctx,sx-w/2,sy-h/2,w,h,3);ctx.fill();
   ctx.fillStyle=k>.95?'#7ad04a':'#f5c84c';rr(ctx,sx-w/2,sy-h/2,Math.max(3,w*k),h,3);ctx.fill();
   if(showTags){ctx.font='800 10px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff6e0';ctx.fillText(`${shBays()>1?shBays()+' bays · ':''}${fmtTime(Math.max(0,shTimer()-b.t))}`,sx,sy-13);}

@@ -1,5 +1,6 @@
 // multi-run prestige sim
 (o)=>{
+  if(o.seed){let sd=o.seed|0;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};}
   window.toast=()=>{};window.sfx=()=>{};window.confettiBurst=()=>{};window.milestoneHit=()=>{};window.save=()=>{};window.rebuildAll=()=>{};
   const H=o.hook?eval('('+o.hook+')'):{gain:()=>pendingSeeds(),cur:()=>S.seeds,prestige:()=>doPrestige(),spend:()=>{},want:(g,c,T)=>g>=Math.max(1,Math.ceil(c*0.5))&&T>=120};
   const buy=()=>{if(H.hold&&H.hold()) return 0;for(let g=0;g<20&&forestEff()<.97;g++){let bi=null,bc=Infinity;for(const p of PLANTERS){const c=plCost(p.id,1)/p.rate;if(c<bc){bc=c;bi=p.id;}}if(plCost(bi,1)>S.coins||!buyPlanter(bi,1)) break;}

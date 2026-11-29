@@ -19,7 +19,11 @@
    v2.60: the empty lot draws foundation outlines and a larger sign until the first kit.
    The name stays readable at phone fit zoom. A stage-up toast has a Look action;
    nothing moves the camera on its own, and an offline catch-up does not toast.
-   The sheet's Look button stays in the visible half-height sheet, above the toolbar. */
+   The sheet's Look button stays in the visible half-height sheet, above the toolbar.
+   v2.61: a stage's kit count is that count times forest value. At ×1 the hamlet is still 1 kit
+   and Timber Town is still 250,000. After a Replant the same cottages wait on a matching pile of kits.
+   A save from before that keeps the stage it already reached: its kit count is raised to the new
+   need for that stage, at the forest value stored on the save. */
 const TOWN_STAGES=[
   {n:0,name:'Empty lot',say:'A cleared lot by the south gate, waiting on the first house kit.'},
   {n:1,name:'Hamlet',say:'One timber-frame cottage, a garden and a tree.'},
@@ -34,13 +38,30 @@ const TOWN_ROAD=37.90;    // street centre: east of the lane, west of the cottag
 let townHide=false;
 let _twPcs=null, _twLooks=null;
 
-function townStageFor(made){
+/* Forest value on the save being loaded. migrateSave and sanitizeState run while S is still
+   the previous run, so a stage read from cs() would use the wrong multiplier. */
+function townRunScale(o){
+  const c=o&&+o.runCS;
+  return c>0&&isFinite(c)?c:1;
+}
+/* Base kit counts stay in TOWN_STAGES. What the player has to finish is that count × forest value.
+   At ×1, townNeed(1) is 1 and townNeed(250000) is 250000.
+   Pass `scale` while loading a save. Omitted, the live run's cs() is used. */
+function townNeed(n, scale){
+  n=+n||0; if(!(n>0)) return 0;
+  let c=scale==null?(typeof cs==='function'?cs():1):+scale;
+  if(!(c>0)||!isFinite(c)) c=1;
+  const k=n*c;
+  return k>0&&isFinite(k)?k:n;
+}
+function townStageFor(made, scale){
   let s=0; made=+made; if(!(made>=0)||!isFinite(made)) made=0;
-  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=TOWN_STAGES[i].n) s=i;
+  for(let i=1;i<TOWN_STAGES.length;i++) if(made+1e-9>=townNeed(TOWN_STAGES[i].n, scale)) s=i;
   return s;
 }
 /* Repair a missing or damaged town on any save. An old save with houses already in stock
-   seeds `made` from that stock (never NaN). A finite `made` of 0 is a real empty run. */
+   seeds `made` from that stock (never NaN). A finite `made` of 0 is a real empty run.
+   The stage uses this save's runCS, not the run currently in memory. */
 function townNorm(o){
   const empty={made:0,stage:0,best:0,seen:0};
   if(!o||typeof o!=='object') return empty;
@@ -50,7 +71,7 @@ function townNorm(o){
   let made=bad?stock:+src.made;
   if(bad||typeof src.made!=='number'||!(src.made>=0)||!isFinite(src.made)) made=isFinite(stock)?stock:0;
   made=Math.min(1e15,made);
-  const stage=townStageFor(made);
+  const stage=townStageFor(made, townRunScale(o));
   let best=bad?stage:+src.best;
   if(bad||typeof src.best!=='number'||!(src.best>=0)||!isFinite(src.best)) best=stage;
   best=Math.max(stage,Math.min(TOWN_STAGES.length-1,Math.floor(best)));
@@ -59,6 +80,26 @@ function townNorm(o){
   seen=Math.max(0,Math.min(TOWN_STAGES.length-1,Math.floor(seen)));
   o.town={made,stage,best,seen};
   return o.town;
+}
+/* v2.61, once, for a save still stamped below 2.61. Stage thresholds now grow with forest value,
+   so 25 kits at ×50 used to be a village and would load as an empty lot. If the stage under the
+   old unscaled counts (1 / 25 / 250 / 2,500 / 25,000 / 250,000) is higher than under the scaled
+   ones, raise made to townNeed of that old stage at this save's runCS. Compared once, on the kit
+   count as saved: the raised count is not scored again. A ×1 save already matches, so 10, 25 and
+   250,000 stay put. A save already at 2.61 is left alone. */
+function townKeepStage(o){
+  if(!o||typeof o!=='object') return;
+  const v=String(o.version||'0').split('.').map(n=>parseInt(n,10)||0);
+  if((v[0]||0)>2||((v[0]||0)===2&&(v[1]||0)>=61)) return;
+  if(!o.town||typeof o.town!=='object'||Array.isArray(o.town)) return;
+  const made=+o.town.made;
+  if(!(made>=0)||!isFinite(made)) return;
+  const scale=townRunScale(o);
+  const oldS=townStageFor(made, 1);
+  if(!(oldS>townStageFor(made, scale))) return;
+  const need=townNeed(TOWN_STAGES[oldS].n, scale);
+  if(need>made) o.town.made=need;
+  townNorm(o);
 }
 function townState(){
   if(!S.town||typeof S.town!=='object'||Array.isArray(S.town)||!isFinite(S.town.made)||S.town.made<0) townNorm(S);
@@ -196,9 +237,10 @@ function townFitSpan(){
 function townGoalText(){
   const made=townState().made, nx=townNext();
   if(!nx) return '';
-  const kits=nx.n===1?'house kit':'house kits';
+  const need=townNeed(nx.n);
+  const kits=need===1?'house kit':'house kits';
   const now=made<10&&made%1?(+made).toFixed(1):fmt(made);
-  return now+' / '+fmt(nx.n)+' '+kits+' → '+nx.name;
+  return now+' / '+fmt(need)+' '+kits+' → '+nx.name;
 }
 function townScreen(){const p=townFocusPt();return w2s(p[0],p[1]);}
 
@@ -643,7 +685,8 @@ function townNext(){
 }
 function townSheetHtml(){
   const s=townStage(), st=TOWN_STAGES[s], made=townState().made, nx=townNext();
-  const span=nx?nx.n-st.n:1, into=nx?Math.max(0,made-st.n):1, pct=nx?Math.max(0,Math.min(100,into/span*100)):100;
+  const need=nx?townNeed(nx.n):0, prev=townNeed(st.n);
+  const span=nx?Math.max(1e-9,need-prev):1, into=nx?Math.max(0,made-prev):1, pct=nx?Math.max(0,Math.min(100,into/span*100)):100;
   const cur='+'+townPctLabel()+'%', nxt=nx?'+'+((s+1)*2.5).toFixed(1).replace(/\.0$/,'')+'%':'at the cap';
   const goal=townGoalText();
   const src=(typeof BMAP!=='undefined'&&BMAP.framer&&BMAP.framer.name)||'Timber-frame Houses';
@@ -651,7 +694,7 @@ function townSheetHtml(){
     <div class="town-row"><span>Houses this run</span><b>${fmt(made, made<10&&made%1?1:0)}</b></div>
     ${goal?`<div class="town-goal">${goal}</div>`:''}
     <div class="pbar town-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="legend">${nx?`${fmt(Math.max(0,nx.n-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
+    <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
     <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p></div>

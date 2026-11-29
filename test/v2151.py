@@ -12,7 +12,9 @@ def ok(c,msg):
 def E(pg,js,arg=None): return pg.evaluate(js,arg) if arg is not None else pg.evaluate(js)
 QUIET="window.toast=()=>{};window.sfx=()=>{};window.confettiBurst=()=>{};window.milestoneHit=()=>{};document.querySelectorAll('.modal-bg,.toast').forEach(t=>t.remove());S.events=[];S.nextEvent=1e12;S.fireCool=1e12;S.fires={};"
 # greedy cheapest-first player that keeps its forest planted; returns plank stats per checkpoint (game minutes)
-GREEDY='''(cps)=>{const out=[];const cons=BUILDINGS.filter(b=>b.inp.planks);let T=0,acc;
+GREEDY='''(cps)=>{let sd=2151;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
+ S.nextEvent=1e15;if(S.mish)S.mish.next=1e15;S.fireCool=1e15;S.orders.next=1e15;if(S.orders){S.orders.offers=[];S.orders.acts=[];}
+ const out=[];const cons=BUILDINGS.filter(b=>b.inp.planks);let T=0,acc;
  const buy=()=>{for(let g=0;g<20&&forestEff()<.97;g++){let bi=null,bc=Infinity;for(const p of PLANTERS){const c=plCost(p.id,1)/p.rate;if(c<bc){bc=c;bi=p.id;}}if(plCost(bi,1)>S.coins||!buyPlanter(bi,1)) break;}
   for(let g=0;g<40;g++){let best=null,bc=Infinity;
    for(const b of BUILDINGS){if(!bldUnlocked(b.id)) continue;const c=typeof bldNextCost==='function'?bldNextCost(b.id):bulkCost(b.cost,b.scale,S.buildings[b.id].lvl,1);if(c<bc){bc=c;best=()=>buyBuilding(b.id,1,{wsAuto:true});}}

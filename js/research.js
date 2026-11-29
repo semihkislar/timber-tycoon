@@ -159,7 +159,7 @@ function demOf(cid,k){const d=S.trade.dem[cid];return (d&&d[k])||1;}
 function spikeOn(cid,k){const s=S.trade.spike;return !!(s&&s.city===cid&&s.good===k&&s.ends>S.time);}
 function tradeMult(cid,k){const c=CMAP[cid];return (c.likes[k]||c.base)*demOf(cid,k)*(spikeOn(cid,k)?SPIKE_MULT:1)*M.trade;}
 function capSec(mode){return (mode==='ship'?80:45)*(1+.15*Math.max(0,harborLvl()-1));}
-function vesselCap(k,mode){return Math.max(20,prodRate(k)*capSec(mode));}
+function vesselCap(k,mode){return Math.max(20*cs(),prodRate(k)*capSec(mode));}   // v2.61: the 20-unit hold follows forest value. At ×1 it is still 20. Output above that still fills the hold.
 function tripTime(cid){return CMAP[cid].trip*M.tripSpd;}
 function buyHarbor(){const l=harborLvl();if(l>=HARBOR_MAX||!harborAvail()) return false;const c=harborCost();if(S.coins+1e-9<c) return false;
   S.coins-=c;S.trade.lvl=l+1;sfx('unlock');if(typeof harborPoof==='function') harborPoof();

@@ -11,6 +11,7 @@ def ok(c,msg):
     if not c: FAILS.append(msg)
 def E(pg,js,arg=None): return pg.evaluate(js,arg) if arg is not None else pg.evaluate(js)
 CLEAR='if(!sessionStorage.getItem("_c")){sessionStorage.setItem("_c","1");try{localStorage.clear()}catch(e){}}'
+SEED='(()=>{let s=226;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();'
 QUIET="(()=>{document.querySelectorAll('.toast,.modal-bg').forEach(t=>t.remove());S.events=[];S.nextEvent=S.time+1e6;S.fires={};S.fireCool=S.time+1e6;S.orders.next=S.time+1e6;})()"
 # a mid-game factory past every grace period
 SETUP='''(()=>{S.coins=1e13;S.totalEarned=1e13;TT.buyCollector("lumberjack",60);TT.buyCollector("chainsaw",40);TT.buyCollector("truck",30);
@@ -34,7 +35,7 @@ with sync_playwright() as p:
     def page(dev=None,tag='',init=CLEAR):
         if dev: d=dict(p.devices[dev]); d.pop('default_browser_type',None); ctx=b.new_context(**d,service_workers='block')
         else: ctx=b.new_context(viewport={'width':1280,'height':800},service_workers='block')
-        ctx.add_init_script(init); pg=ctx.new_page(); watch(pg,tag); pg.goto(URL); pg.wait_for_timeout(1300); E(pg,QUIET); return ctx,pg
+        ctx.add_init_script(SEED+init); pg=ctx.new_page(); watch(pg,tag); pg.goto(URL); pg.wait_for_timeout(1300); E(pg,QUIET); return ctx,pg
 
     ctx,pg=page()
     ok(ver(E(pg,'TT.VERSION'))>=(2,26),f"VERSION >= 2.26 ({E(pg,'TT.VERSION')})")
@@ -50,7 +51,7 @@ with sync_playwright() as p:
     ok(r['run']==0 and r['gr']>0,'no setbacks in the first 5 min of a run')
     ok(r['off']==0,'offline: 3 h away rolls no setbacks')
     # ---------------- frequency (4 h of online play) ----------------
-    r=E(pg,"""(()=>{S.mish.log=[];S.mish.stats={n:0,dodged:0,lost:0,repairs:0};S.mish.next=0;const t0=S.time,ts=[];let n0=0;
+    r=E(pg,"""(()=>{let sd=22641;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};S.mish.log=[];S.mish.stats={n:0,dodged:0,lost:0,repairs:0};S.mish.next=0;const t0=S.time,ts=[];let n0=0;
       for(let k=0;k<4*3600;k++){S.coins=Math.max(S.coins,1e9);S.fires={};tick(1,false);const n=S.mish.stats.n+S.mish.stats.dodged;if(n>n0){ts.push(S.time);n0=n;}}
       const gaps=ts.slice(1).map((t,i)=>t-ts[i]);return {n:n0,minGap:Math.min(...gaps),ids:S.mish.log.map(x=>x.id)};})()""")
     ok(12<=r['n']<=30,f"about one setback every 8–15 min: {r['n']} in 4 h of play")
@@ -112,7 +113,7 @@ with sync_playwright() as p:
     ctx.close()
     # ---------------- greedy play over several Replants ----------------
     ctx,pg=page(); E(pg,"window.toast=()=>{};window.sfx=()=>{};window.confettiBurst=()=>{};window.save=()=>{}"); E(pg,INSTR)
-    t0=time.time(); R=E(pg,f"({SIM})({{runs:5,maxMin:60,hook:{json.dumps(HOOK)},extra:{json.dumps(EXTRA)}}})")
+    t0=time.time(); R=E(pg,f"({SIM})({{runs:5,maxMin:60,seed:22601,hook:{json.dumps(HOOK)},extra:{json.dumps(EXTRA)}}})")
     print('   runs:',[(x['run'],x['min'],x['gain'],x['x']['n'],x['x']['ids']) for x in R],f'{time.time()-t0:.0f}s')
     ok(len(R)==5 and all(x['gain']>=1 for x in R) and not any(x.get('note') for x in R),'5 runs, every one reaches a Replant (no soft-lock)')
     ok(all(x['min']<=50 for x in R),f"runs are not dragged out ({[x['min'] for x in R]} min)")

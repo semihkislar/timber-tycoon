@@ -84,17 +84,23 @@ with sync_playwright() as p:
     ok(not E(pg,"yardFull()") and E(pg,"TT.rates.logs.p")>1,'once the mills use logs again, the collectors go back to work')
     E(pg,"openSheet('market')"); pg.wait_for_timeout(300); ok('Log Yard' in E(pg,"document.querySelector('#mktBody tr[data-id=logs]').innerText"),'Market row shows Log Yard fill'); ctx.close()
     # --- sims: a fresh game and a run after Replant never soft-lock, even with no taps at all ---
-    def sim(pg,clicks,label):
-        out=[]
-        for seg in [30,30,60,120,60]:
-            out.append(E(pg,f"(()=>{{runBot({seg},{clicks},{seg});return [Math.round(S.playTime),S.totalEarned,S.buildings.sawmill.lvl,S.collectors.lumberjack,TT.coinRate,S.prestiges]}})()"))
+    # One seeded evaluate. The live 100 ms loop used to add a few extra seconds between
+    # segments, so the same 5 minutes earned 19,142 under load and cleared 20,000 alone.
+    def sim(pg,clicks,label,fresh=False):
+        out=pg.evaluate("""(arg)=>{let s=2201;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};
+          if(arg.fresh){hardReset();if(S.ob)S.ob.st='skip';}
+          window.toast=()=>{};window.save=()=>{};window.sfx=()=>{};
+          const out=[];
+          for(const seg of [30,30,60,120,60]){runBot(seg,arg.clicks,arg.clicks?seg:0);
+            out.push([Math.round(S.playTime),S.totalEarned,S.buildings.sawmill.lvl,S.collectors.lumberjack,coinRate,S.prestiges]);}
+          return out;}""",{'clicks':clicks,'fresh':fresh})
         print('   '+label,[[o[0],round(o[1]),o[2],o[3],round(o[4],1)] for o in out]); return out
-    ctx,pg,errs=page(); pg.add_script_tag(path=HERE+'/bot.js'); out=sim(pg,3,'fresh+taps')
+    ctx,pg,errs=page(); pg.add_script_tag(path=HERE+'/bot.js'); out=sim(pg,3,'fresh+taps',True)
     ok(out[0][2]>=1,f'sim (taps): Sawmill built within 30 s ({out[0]})')
     ok(out[1][1]>100,f'sim (taps): planks earn coins in the first minute ({out[1][1]:.0f})')
     ok(out[4][1]>2e4 and out[3][3]>=5,f'sim (taps): the run is moving after 5 min ({out[4][1]:.0f} earned)')
     ok(not errs,f'sim: no errors ({errs[:3]})'); ctx.close()
-    ctx,pg,errs=page(); pg.add_script_tag(path=HERE+'/bot.js'); out=sim(pg,0,'fresh idle')
+    ctx,pg,errs=page(); pg.add_script_tag(path=HERE+'/bot.js'); out=sim(pg,0,'fresh idle',True)
     ok(out[1][2]>=1 and out[1][1]>0,f'sim (no taps at all): free Lumberjack → Sawmill from logs within 60 s → coins ({out[1]})')
     ok(out[4][1]>1e3,f'sim (no taps): 5 min earnings ({out[4][1]:.0f})'); ctx.close()
     ctx,pg,errs=page(); pg.add_script_tag(path=HERE+'/bot.js')
