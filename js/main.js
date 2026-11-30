@@ -139,6 +139,7 @@ window.TT={get S(){return S;},set S(v){S=v;},GFX,gfxSet,gfxLow,gfxMode,simulate,
   get townHide(){return townHide;},set townHide(v){townHide=!!v;},
   // v2.5 research / trade helpers
   RNODES,CITIES,CMAP,bldUnlocked,freeSlot,harborAvail,labBuilt,nodeAvail,openResearch,openTrade,vesselPose,hasRes,doResearch,canResearch,labRP,buyHarbor,openRoute,dispatch,departNow,harborLvl,harborCost,routeOpen,tradeMult,tradeGoods,campusOpen,harborOpen,HOME,
+  CAPS,CAPN,CAP_BASE,MILL_GOODS,capNode,capOpen,capReady,capOf,capWhy,capPick,capSwapCost,capCount,capSummary,capReplantNote,capNorm,
   // v2.6 daily contracts
   // v2.37 seasonal export contracts
   SC_THEMES,SC_IDS,SC_LINES,SC_WIN,SC_FRAC,SC_MULT,SC_PAY,SC_SHARE,SC_UNLOCK,SC_MIN_LEFT,scLen,scKey,scLeft,scState,scNorm,scOpen,scGoods,scLine,scReward,scMake,scResize,scOffer,scAccept,scSkip,scDeliver,scPct,scTick,scKeep,scYear,scWon,scAttn,openSeason,updateScBadge,

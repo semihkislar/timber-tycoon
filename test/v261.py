@@ -132,7 +132,7 @@ with sync_playwright() as p:
       best:S.town.best,seen:S.town.seen,cs:S.runCS,v:S.version,logs:canSell("logs")})'''
     pg=page(init='localStorage.setItem("timberTycoon_save_v1",'+town_save('2.60',50,25)+');')
     r=E(pg, READ)
-    ok(r['v']=='2.61' and r['cs']==50 and r['made']==1250 and r['stage']==2 and r['name']=='Village'
+    ok(ver(r['v'])>=(2,61) and r['cs']==50 and r['made']==1250 and r['stage']==2 and r['name']=='Village'
        and near(r['pct'],5) and near(r['mult'],1.05) and r['cots']==3 and r['best']==2 and r['seen']==2 and r['logs'] is False,
        f'a v2.60 village of 25 kits at ×50 stays a village ({r})')
     poisoned=E(pg, r'''()=>{const keep=S.runCS;S.runCS=7;
@@ -145,7 +145,7 @@ with sync_playwright() as p:
         stayMade:again.town.made,stayStage:again.town.stage};}''')
     ok(poisoned['normStage']==0 and poisoned['normMade']==25,
        f'townNorm at ×50 scores 25 kits as an empty lot even when the live run is ×7 ({poisoned})')
-    ok(poisoned['made']==1250 and poisoned['stage']==2 and poisoned['best']==2 and poisoned['ver']=='2.61',
+    ok(poisoned['made']==1250 and poisoned['stage']==2 and poisoned['best']==2 and ver(poisoned['ver'])>=(2,61),
        f'migrateSave raises 25 kits at ×50 to the village threshold ({poisoned})')
     ok(poisoned['stayMade']==25 and poisoned['stayStage']==0,
        f'a save already at 2.61 is not raised again ({poisoned})')
@@ -159,7 +159,7 @@ with sync_playwright() as p:
         pg.close()
     pg=page()
     fresh=E(pg, READ)
-    ok(fresh['made']==0 and fresh['stage']==0 and fresh['name']=='Empty lot' and fresh['cs']==1 and fresh['v']=='2.61' and fresh['cots']==0 and fresh['logs'] is False,
+    ok(fresh['made']==0 and fresh['stage']==0 and fresh['name']=='Empty lot' and fresh['cs']==1 and ver(fresh['v'])>=(2,61) and fresh['cots']==0 and fresh['logs'] is False,
        f'a fresh run is still an empty lot at ×1 ({fresh})')
     pg.close()
     # desktop 1280×800

@@ -4,6 +4,9 @@
 // 5 branches × 5 tiers (~65 nodes). Tiers open with Forest Legacy (T2 25 · T3 150 · T4 800 · T5 2500 + a line at Lv 200),
 // some nodes also need a milestone. Cost = base × (1 + 0.06 × nodes done); repeatable nodes ×1.6 per level with diminishing effect.
 // No Seeds are spent in research any more (Seeds belong to the Seed Shop, js/replant.js).
+// v2.62 capstones: once Tier V is open and that branch's Tier V node is researched, the branch offers two mutually
+// exclusive specialisations. The first pick of a branch each run is free. Switching costs RP on the same formula as a
+// node (a small base × the Tier V factor × the 6 % per node). Picks live in S.cap and are not kept through Replant.
 const RP_PER=0.04;      // RP per unit of lab speed per second
 const RP_DAMP=0.7;      // the lab ignores 70 % of the Legacy/trophy multiplier (log-ish): RP grows ~Legacy^0.3, so the tree can't be rushed by Replanting
 const RES_GROW=0.06;    // +6 % cost per node already researched
@@ -116,12 +119,124 @@ function canResearch(id){const n=RNMAP[id];return !!n&&nodeAvail(n)&&S.rp+1e-9>=
 function doResearch(id){if(!canResearch(id)) return false;const n=RNMAP[id];S.rp-=rpCost(n);S.research[id]=n.rep?resLvl(id)+1:1;M=computeMods();
   sfx('unlock');toast(`🔬 <b>${n.name}${n.rep?' '+resLvl(id):''}</b> researched! ${n.d}`,4200,'ms-toast');resSig='';checkAch&&checkAch();return true;}
 function applyResearch(m){m.lab=1;m.trade=1;m.tripSpd=1;m.tar=false;m.offH=0;m.pw=1;m.orderPay=1;
-  for(const n of RNODES) if(hasRes(n.id)&&n.fx) n.fx(m,resLvl(n.id));}
+  for(const n of RNODES) if(hasRes(n.id)&&n.fx) n.fx(m,resLvl(n.id));
+  applyCapstones(m);}   // v2.62: after the permanent nodes, so a capstone multiplies them and does nothing before Tier V
 function rpDamp(){return Math.pow(Math.max(1,M.rep||1),-RP_DAMP);}
 function labRP(){return labBuilt()&&S.buildings.lab.on?bstat.lab.speed*(bstat.lab.f||0)*RP_PER*M.lab*rpDamp():0;}
 function labRPmax(){return labBuilt()?bSpeed('lab')*RP_PER*M.lab*rpDamp():0;}
 function researchTick(dt){if(labBuilt()&&bstat.lab) S.rp+=bstat.lab.speed*(bstat.lab.f||0)*RP_PER*M.lab*rpDamp()*dt;}
 function offCap(){return OFFLINE_CAP+((typeof M!=='undefined'&&M&&M.offH)||0)*3600;}
+
+/* ---------- v2.62 research capstones (one per branch, this run only) ---------- */
+// Numbers are the whole effect. The button text is built from CAPN, and the fx functions read the same fields.
+const CAPN={
+  fast:1.25, slow:0.88, rp:0.80, off:2,
+  col:1.25, yld:1.20, growDn:0.85, growUp:1.30, ease:0.90, timber:1.20,
+  mill:1.20, millP:0.90, grade:1.25, millS:0.90,
+  craft:1.25, luxDn:0.90, lux:1.25, craftS:0.90,
+  ord:1.25, tr:1.15, trip:0.85, street:0.90, bout:1.25, ordDn:0.85, trDn:0.90
+};
+const CAP_BASE=500;   // RP base of a mid-run switch. First pick of a branch is free. Tier V nodes are 250,000.
+const MILL_GOODS=(()=>{const s=[];for(const id of MIL){const b=BUILDINGS.find(x=>x.id===id);if(!b||!b.out) continue;for(const k in b.out) if(k!=='logs'&&s.indexOf(k)<0) s.push(k);}return s;})();
+function capNx(n){return '×'+n.toFixed(2);}
+/* bldAll also speeds the lab. Put the lab's own multiplier back so its paper use stays put and only M.lab changes RP. */
+function capLabHold(m,k){m.bldAll*=k;if(m.bld.lab) m.bld.lab/=k;}
+function capMulPrice(m,ids,k){for(const id of ids) if(id!=='logs'&&m.price[id]!==undefined) m.price[id]*=k;}
+function capPhasePrice(m,k){for(const r of RES) if(r.id!=='logs'&&typeof townMarketGood==='function'&&townMarketGood(r.id)) m.price[r.id]*=k;}
+/* priceAll would raise the log sticker too. Logs are not a good for sale, so the sticker stays where it was. */
+function capPriceAll(m,k){m.priceAll*=k;if(m.price.logs) m.price.logs/=k;}
+const CAPS=[
+  {id:'field',b:'sci',name:'Field Trials',icon:'⚡',
+    d:'Workshops '+capNx(CAPN.fast)+'. Research Points '+capNx(CAPN.rp)+'.',
+    fx:m=>{capLabHold(m,CAPN.fast);m.lab*=CAPN.rp;}},
+  {id:'archive',b:'sci',name:'Archive Shift',icon:'🌙',
+    d:'Research Points '+capNx(CAPN.fast)+' and +'+CAPN.off+' h offline. Workshops '+capNx(CAPN.slow)+'.',
+    fx:m=>{capLabHold(m,CAPN.slow);m.lab*=CAPN.fast;m.offH+=CAPN.off;}},
+  {id:'clear',b:'for',name:'Clear Cut',icon:'🪓',
+    d:'Collectors '+capNx(CAPN.col)+', trees yield '+capNx(CAPN.yld)+'. Saplings '+capNx(CAPN.growDn)+'.',
+    fx:m=>{m.colAll*=CAPN.col;m.yield*=CAPN.yld;m.grow*=CAPN.growDn;}},
+  {id:'stand',b:'for',name:'Standing Timber',icon:'🌱',
+    d:'Saplings '+capNx(CAPN.growUp)+'. Collectors '+capNx(CAPN.ease)+'. Phase 1–2 goods sell '+capNx(CAPN.timber)+' (not logs).',
+    fx:m=>{m.grow*=CAPN.growUp;m.colAll*=CAPN.ease;capPhasePrice(m,CAPN.timber);}},
+  {id:'volume',b:'mil',name:'High Volume',icon:'📦',
+    d:'Primary mills '+capNx(CAPN.mill)+'. Their goods sell '+capNx(CAPN.millP)+'.',
+    fx:m=>{mulB(MIL,CAPN.mill)(m);capMulPrice(m,MILL_GOODS,CAPN.millP);}},
+  {id:'grade',b:'mil',name:'Finish Grade',icon:'✨',
+    d:'Mill goods sell '+capNx(CAPN.grade)+'. Primary mills '+capNx(CAPN.millS)+'.',
+    fx:m=>{capMulPrice(m,MILL_GOODS,CAPN.grade);mulB(MIL,CAPN.millS)(m);}},
+  {id:'run',b:'cra',name:'Production Run',icon:'🏭',
+    d:'Craft workshops '+capNx(CAPN.craft)+'. Premium and tech goods sell '+capNx(CAPN.luxDn)+'.',
+    fx:m=>{mulB(CRAFT,CAPN.craft)(m);capMulPrice(m,PREM_RES(),CAPN.luxDn);}},
+  {id:'edition',b:'cra',name:'Atelier Edition',icon:'👑',
+    d:'Premium and tech goods sell '+capNx(CAPN.lux)+'. Craft workshops '+capNx(CAPN.craftS)+'.',
+    fx:m=>{capMulPrice(m,PREM_RES(),CAPN.lux);mulB(CRAFT,CAPN.craftS)(m);}},
+  {id:'desk',b:'log',name:'Bulk Desk',icon:'🚚',
+    d:'Orders '+capNx(CAPN.ord)+', trade '+capNx(CAPN.tr)+', trips '+Math.round((1-CAPN.trip)*100)+'% faster. Street prices '+capNx(CAPN.street)+'.',
+    fx:m=>{m.orderPay*=CAPN.ord;m.trade*=CAPN.tr;m.tripSpd*=CAPN.trip;capPriceAll(m,CAPN.street);}},
+  {id:'house',b:'log',name:'Boutique House',icon:'💎',
+    d:'Street prices '+capNx(CAPN.bout)+'. Orders '+capNx(CAPN.ordDn)+', trade payouts '+capNx(CAPN.trDn)+'.',
+    fx:m=>{capPriceAll(m,CAPN.bout);m.orderPay*=CAPN.ordDn;m.trade*=CAPN.trDn;}}
+];
+const CAPMAP={}; CAPS.forEach(c=>CAPMAP[c.id]=c);
+const CAP_NODE={}; RNODES.forEach(n=>{if(n.t===5&&!n.rep) CAP_NODE[n.b]=n;});
+function capNode(b){return CAP_NODE[b]||null;}
+function capOpen(){return tierOpen(5);}   // Forest Legacy 2500 and a line at Lv 200 — the same gate as every Tier V node
+function capReady(b){const n=capNode(b);return !!(n&&capOpen()&&hasRes(n.id));}
+function capOf(b){const id=S&&S.cap&&S.cap[b];const c=id&&CAPMAP[id];return c&&c.b===b?id:null;}
+function capWhy(b){
+  if(!capOpen()) return 'Tier V opens at '+tierWhy(5)+'.';
+  const n=capNode(b); if(!n||!hasRes(n.id)) return 'Research '+(n?n.name:'the Tier V node')+' first.';
+  return '';
+}
+function capSwapCost(){return Math.round(CAP_BASE*TIER_K[5]*(1+RES_GROW*resDone()));}
+function capCount(){let n=0;for(const b of RBRANCH) if(capReady(b.id)&&capOf(b.id)) n++;return n;}
+function capSummary(){
+  const names=RBRANCH.map(b=>{const id=capOf(b.id);return id?b.icon+' '+CAPMAP[id].name:null;}).filter(Boolean);
+  return names.length?names.join(' · '):'None — pick again at Tier V';
+}
+function capReplantNote(){
+  const names=RBRANCH.map(b=>{const id=capOf(b.id);return id?CAPMAP[id].name:null;}).filter(Boolean);
+  const tail='A Replant clears them, so you pick again once Tier V is open.';
+  return names.length?('This run: '+names.join(', ')+'. '+tail):('Research capstones last one run. '+tail);
+}
+function capNorm(o){
+  const src=o&&o.cap&&typeof o.cap==='object'&&!Array.isArray(o.cap)?o.cap:{};
+  const out={};
+  for(const b of RBRANCH){const id=src[b.id]; if(typeof id==='string'&&CAPMAP[id]&&CAPMAP[id].b===b.id) out[b.id]=id;}
+  if(o&&typeof o==='object') o.cap=out;
+  return out;
+}
+function capPick(b,id){
+  const c=CAPMAP[id]; if(!c||c.b!==b||!capReady(b)) return false;
+  if(!S.cap||typeof S.cap!=='object'||Array.isArray(S.cap)) S.cap={};
+  const cur=capOf(b); if(cur===id) return false;
+  let paid=0;
+  if(cur){paid=capSwapCost(); if(!(S.rp+1e-9>=paid)){if(typeof toast==='function') toast('🔬 Need '+fmt(paid)+' RP to switch this capstone',2800);return false;} S.rp-=paid;}
+  S.cap[b]=id; M=computeMods(); resSig='';
+  if(typeof sfx==='function') sfx(cur?'click':'unlock');
+  if(typeof toast==='function') toast(c.icon+' <b>'+c.name+'</b> — '+c.d+(paid?' · −'+fmt(paid)+' RP':''),4200,'ms-toast');
+  if(typeof checkAch==='function') checkAch();
+  return true;
+}
+function applyCapstones(m){
+  if(!S||!S.cap) return;
+  let any=false; for(const k in S.cap){if(S.cap[k]){any=true;break;}}
+  if(!any||!capOpen()) return;
+  for(const c of CAPS){if(capReady(c.b)&&capOf(c.b)===c.id) c.fx(m);}
+}
+function capBlock(b){
+  const ready=capReady(b), cur=capOf(b), why=capWhy(b);
+  const head=cur&&CAPMAP[cur]?CAPMAP[cur].name:(ready?'pick one':'locked');
+  let h='<div class="cap-box'+(ready?'':' lock')+'" id="capBox"><div class="rt-h"><b>Capstone</b><span>'+head+'</span></div>';
+  if(!ready) h+='<div class="cap-why">'+why+'</div>';
+  else{h+='<div class="cap-row">';
+    for(const c of CAPS){if(c.b!==b) continue; const on=cur===c.id; const cost=!on&&cur?capSwapCost():0;
+      const label=on?'Active':(cur?'Switch · '+fmt(cost)+' RP':'Choose');
+      h+='<button type="button" class="cap-pick'+(on?' on':'')+'" data-cap="'+c.id+'"><span class="ci">'+c.icon+'</span><span class="cn">'+c.name+'</span><span class="cd">'+c.d+'</span><span class="cc">'+label+'</span></button>';}
+    h+='</div>';}
+  h+='<div class="cap-note">'+capReplantNote()+'</div></div>';
+  return h;
+}
 /* migration: pre-v2.19 research stays done; the Seeds once paid for Automation / Masterworks go back to the Seed Shop wallet */
 function resMigrate(o){
   const v=String(o.version||'1.0').split('.').map(Number); if(v[0]>2||(v[0]===2&&v[1]>=19)) return;
@@ -209,9 +324,9 @@ function nodeWhy(n){if(!labBuilt()) return 'Build the Research Lab first.';
   const c=rpCost(n); if(S.rp<c) return `Need ${fmt(c-S.rp)} more RP (≈ ${labRP()>0?fmtTime((c-S.rp)/labRP()):'∞'})`; return '';}
 function updateResearchUI(){
   if(!resBr){const f=RNODES.find(n=>nodeAvail(n));resBr=f?f.b:'sci';}
-  const sig=RNODES.map(n=>nodeState(n)+resLvl(n.id)).join(',')+'|'+labBuilt()+labAvail()+'|'+resSel+'|'+resBr+'|'+[1,2,3,4,5].map(tierOpen).join();
+  const sig=RNODES.map(n=>nodeState(n)+resLvl(n.id)).join(',')+'|'+labBuilt()+labAvail()+'|'+resSel+'|'+resBr+'|'+[1,2,3,4,5].map(tierOpen).join()+'|'+RBRANCH.map(b=>(capOf(b.id)||'-')+(capReady(b.id)?1:0)).join('');
   if(sig!==resSig){resSig=sig;
-    const chips=RBRANCH.map(b=>{const s=brStats(b.id);return `<button class="rb${resBr===b.id?' on':''}" data-b="${b.id}" style="--bc:${b.c}"><span class="rb-i">${b.icon}</span><span class="rb-n">${b.name}</span><span class="rb-c">${s.d}/${s.n}</span>${s.ready?'<i class="rb-dot"></i>':''}</button>`;}).join('');
+    const chips=RBRANCH.map(b=>{const s=brStats(b.id);const id=capOf(b.id);const spec=id?`<i class="rb-spec" title="${CAPMAP[id].name}">${CAPMAP[id].icon}</i>`:'';return `<button class="rb${resBr===b.id?' on':''}" data-b="${b.id}" style="--bc:${b.c}" title="${id?CAPMAP[id].name:b.name}"><span class="rb-i">${b.icon}</span><span class="rb-n">${b.name}</span><span class="rb-c">${s.d}/${s.n}</span>${spec}${s.ready?'<i class="rb-dot"></i>':''}</button>`;}).join('');
     let list='';
     for(let t=1;t<=5;t++){const ns=RNODES.filter(n=>n.b===resBr&&n.t===t);if(!ns.length) continue;const open=tierOpen(t);
       list+=`<div class="rt-h${open?'':' lock'}"><b>${RTIER[t].n}</b><span>${open?'open':'🔒 '+tierWhy(t)}</span></div>`;
@@ -223,10 +338,13 @@ function updateResearchUI(){
     const tot=resTotal(),dn=resDone(),nt=[2,3,4,5].find(t=>!tierOpen(t));
     $('rndRes').innerHTML=`<div class="lab-hero" id="labHero"></div>
       <div class="res-prog"><div class="pbar"><i style="width:${(dn/tot*100).toFixed(1)}%"></i></div><span><b>${dn}/${tot}</b> nodes${nt?` · next: ${RTIER[nt].n} at ${tierWhy(nt)}`:' · all tiers open'}</span></div>
-      <div class="rbranch">${chips}</div><div class="rlist">${list}</div>
+      <div class="rbranch">${chips}</div>
+      ${capBlock(resBr)}
+      <div class="rlist">${list}</div>
       <div class="legend">Research is kept through Replant (and so are unspent Research Points). Higher tiers open as your Forest Legacy grows; every node researched makes the next ones 6 % dearer. ♾️ nodes can be researched again and again.</div>`;
     $('rndRes').querySelectorAll('.rb').forEach(el=>el.onclick=()=>{resBr=el.dataset.b;resSel=null;resSig='';updateResearchUI();});
     $('rndRes').querySelectorAll('.rn').forEach(el=>el.onclick=()=>{resSel=resSel===el.dataset.id?null:el.dataset.id;resSig='';updateResearchUI();});
+    $('rndRes').querySelectorAll('.cap-pick').forEach(el=>el.onclick=()=>{if(capPick(resBr,el.dataset.cap)){resSig='';render();}});
     if(!resSel){const f=RNODES.find(n=>n.b===resBr&&nodeAvail(n))||RNODES.find(n=>n.b===resBr&&!hasRes(n.id));if(f){resSel=f.id;resSig='';return updateResearchUI();}}
   }
   const lh=$('labHero'),l=S.buildings.lab.lvl;

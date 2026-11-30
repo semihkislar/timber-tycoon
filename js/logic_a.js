@@ -1,6 +1,6 @@
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.61';
+const VERSION='2.62';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -354,6 +354,9 @@ const ACH=[
   // v2.59 phase foremen. Missing staff and old saves report 0.
   {id:'fm1',g:'sys',t:'bronze',e:'🧢',n:'Shift Lead',d:'Promote a trained worker to phase foreman',p:()=>[typeof fmCount==='function'?fmCount():0,1]},
   {id:'fm3',g:'sys',t:'silver',e:'🏗️',n:'Three Shifts',d:'Have a foreman for Phase 1, 2 and 3',p:()=>[typeof fmCount==='function'?fmCount():0,3]},
+  // v2.62 research capstones. A save with no picks reports 0. The count is this run only; the trophy stays.
+  {id:'cap1',g:'sys',t:'bronze',e:'🎓',n:'Specialist',d:'Pick a research capstone',p:()=>[typeof capCount==='function'?Math.min(1,capCount()):0,1]},
+  {id:'cap5',g:'sys',t:'silver',e:'🏫',n:'Five Schools',d:'Hold a capstone in all five research branches',p:()=>[typeof capCount==='function'?capCount():0,5]},
 ];
 function achWsTot(){let n=0;for(const k in (S.ws||{})){const w=S.ws[k];if(Array.isArray(w)) for(const x of w) n+=x|0;}return n;}
 function achWsMax(){let n=0;for(const k in (S.ws||{})){const w=S.ws[k];if(Array.isArray(w)) for(const x of w) n=Math.max(n,x|0);}return n;}
@@ -368,7 +371,7 @@ function freshState(keep){
     storage:{},premium:{lvl:0},orders:{offer:null,active:null,offers:[],acts:[],next:100,done:0,failed:0,hist:[],chain:null,chNext:0,chDone:0,chFailed:0,chEarned:0,chHist:[]},
     wx:{clock:126,w:'clear',ends:0,next:201},
     mgr:{},station:{lvl:0},fires:{},fireStats:{n:0,tap:0},fireCool:0,
-    research:{},rp:0,trade:{lvl:0,routes:{},fleet:[],dem:{},spike:null,nextDrift:0,nextSpike:0,stats:{trips:0,earned:0},seq:0},
+    research:{},rp:0,cap:{},trade:{lvl:0,routes:{},fleet:[],dem:{},spike:null,nextDrift:0,nextSpike:0,stats:{trips:0,earned:0},seq:0},   // v2.62 capstones: one pick per branch, this run only (not in the Replant keep)
     daily:{day:'',offers:[],active:[],doneToday:0,streak:0,bestStreak:0,total:0,hist:[],failedToday:0},
     seas:{key:-1,st:'wait',c:null,won:{spring:0,summer:0,autumn:0,winter:0},total:0,failed:0,earned:0,hist:[],next:0},   // v2.37 seasonal export contracts
     planters:{planter:1,team:0,nursery:0,sdrone:0},forest:{m:1200,y:0,s:0,st:0,eff:1,warn:0,D:0},forestLife:{planted:0},prefs:{autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},power:{lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}},mish:{next:0,ins:0,broke:{},log:[],stats:{n:0,dodged:0,lost:0,repairs:0}},staff:{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false},
@@ -472,6 +475,7 @@ function migrateSave(o){
   if(o.v===undefined) o.v=1;
   if(typeof rpMigrate==='function') rpMigrate(o);   // v2.18 Replant 2.0
   if(typeof resMigrate==='function') resMigrate(o);   // v2.19 Research 2.0 (refund research Seeds)
+  if(typeof capNorm==='function') capNorm(o);   // v2.62: a missing or damaged capstone block is no picks
   if(o.autosell) o.autosell.logs=false; if(o.res&&!(o.res.logs>=0)) o.res.logs=0;   // v2.20.1: logs are raw stock only (held logs stay and feed the mills)
   // v2.21.1 -> v2.22: owned one-time upgrades become Lv 1 of their line; workstations start at what each building's level needs (free)
   if(!o.upgrades||typeof o.upgrades!=='object') o.upgrades={}; for(const k in o.upgrades){const v=o.upgrades[k];o.upgrades[k]=v===true?1:Math.max(0,Math.floor(+v||0));}
@@ -897,6 +901,7 @@ function doPrestige(){
   {const B=S.builders||{};keep.builders={lvl:B.lvl||0,on:B.on!==false,plan:B.plan||'ms',budget:B.budget||.25,off:Object.assign({},B.off||{}),jobs:[],stats:Object.assign({lv:0,spent:0,jobs:0},B.stats||{}),seq:B.seq||0,cool:0};}   // v2.12: the yard stays built, jobs are dropped
   keep.bp=typeof bpKeep==='function'?bpKeep():S.bp;   // v2.35: blueprints stay, the run's restore progress starts over
   keep.town={made:0,stage:0,best:(S.town&&isFinite(+S.town.best)?Math.max(0,Math.min(6,Math.floor(+S.town.best))):0),seen:0};   // v2.55: the village resets, the best stage stays for trophies
+  // v2.62: research capstones are not copied. freshState starts S.cap at {}, so the next run picks again.
   S=freshState(keep); rpStartRun(); M=computeMods(); if(typeof bpStartRun==='function') bpStartRun();   // v2.18: Seed Shop start bonuses, fresh run goals
   RES.forEach(r=>{rates[r.id]={p:0,c:0,s:0,d:0};}); coinRate=0;
   save(); rebuildAll(); toast(`🌱 Forest replanted! <b>+${g}</b> Seeds · Legacy <b>${fmt(S.legacy)}</b> (production ×${legacyMult().toFixed(2)}) · ${fmt(S.seeds)} 🌱 to spend in the Seed Shop`,5200);
