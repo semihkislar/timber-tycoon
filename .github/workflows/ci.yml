@@ -23,3 +23,5 @@ jobs:
           python3 -m playwright install --with-deps chromium
       - name: Forest-value audit
         run: python3 test/v261.py
+      - name: Research capstones
+        run: python3 test/v262.py

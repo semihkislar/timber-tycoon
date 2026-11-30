@@ -844,6 +844,20 @@ body.flow-on #flowBtn{background:linear-gradient(180deg,#ffe68a,#f2b83a)}
 .rlist .res-detail .rd-top{display:flex;gap:10px;flex:1 1 220px;align-items:flex-start}
 .rlist .res-detail .btn{min-height:44px;flex:1 1 160px}
 .rd-tier{font-size:10.5px;font-weight:800;color:var(--ink2)}
+/* v2.62 research capstones: one pair per branch, inside the Research sheet */
+.rb .rb-spec{position:absolute;right:3px;bottom:2px;font-size:11px;line-height:1;pointer-events:none}
+.cap-box{margin:4px 0 8px;padding:8px;border-radius:12px;background:#fffaf0;border:1.5px solid var(--line)}
+.cap-box.lock{background:#f6f0e4}
+.cap-why{min-height:44px;display:flex;align-items:center;padding:6px 4px;font-size:13px;font-weight:800;color:#a0703a;line-height:1.3}
+.cap-row{display:flex;flex-direction:column;gap:6px}
+.cap-pick{display:grid;grid-template-columns:28px 1fr auto;grid-template-areas:'ic name act' 'ic desc act';column-gap:8px;row-gap:1px;align-items:center;width:100%;min-height:44px;padding:8px 10px;border-radius:12px;border:1.5px solid var(--line);background:#fff;text-align:left;font:inherit;color:var(--ink);cursor:pointer}
+.cap-pick .ci{grid-area:ic;font-size:20px;text-align:center}
+.cap-pick .cn{grid-area:name;font-weight:900;font-size:14px;line-height:1.2}
+.cap-pick .cd{grid-area:desc;font-size:12px;font-weight:700;color:var(--ink2);line-height:1.3}
+.cap-pick .cc{grid-area:act;font-size:12px;font-weight:800;color:#3f7fb8;text-align:right}
+.cap-pick.on{border-color:#3d8a4a;background:#eef6e4;box-shadow:inset 0 0 0 1.5px #3d8a4a}
+.cap-pick.on .cc{color:#2f6a1c}
+.cap-note{margin:6px 2px 0;font-size:12px;font-weight:700;color:var(--ink2);line-height:1.35}
 /* v2.20 factory tiers */
 .tier-b{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 4px;border-radius:6px;font-size:10.5px;font-weight:900;color:#fff;vertical-align:1px}
 .tier-b.t1{background:#c8742e}.tier-b.t2{background:#3f86c8}.tier-b.t3{background:#a8508a}

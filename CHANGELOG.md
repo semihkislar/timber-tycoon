@@ -5,6 +5,29 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.62] — 2026-11-30
+
+**Research specialist capstones.** At Tier V, each of the five branches offers a choice of two specialisations. The choice lasts for this run. A Replant clears it, and you pick again. A save from v2.61 still loads. The first minutes of a run match v2.61. Logs stay raw material and are never sold.
+
+### Added
+- **Capstones** (`S.cap` in `js/research.js`). A branch opens when Tier V is open — Forest Legacy 2,500 and a line at Lv 200, the same gate as the Tier V nodes — and that branch's Tier V node is researched. The first pick of a branch this run is free. Switching to the other one costs Research Points on the node-cost formula, `round(500 × 6 × (1 + 6% per node done))`. That is a small fraction of the Tier V node. Research Points do not follow forest value. The picks are not kept through Replant.
+- **Science.** Field Trials: workshops ×1.25, Research Points ×0.80. Archive Shift: Research Points ×1.25 and +2 h offline, workshops ×0.88. The lab's paper use stays where it was.
+- **Forestry.** Clear Cut: collectors ×1.25 and trees yield ×1.20, saplings ×0.85. Standing Timber: saplings ×1.30 and Phase 1–2 goods sell ×1.20, collectors ×0.90. Logs are not in that price.
+- **Milling.** High Volume: primary mills ×1.20, their goods sell ×0.90. Finish Grade: those goods sell ×1.25, the mills ×0.90. The Plywood Mill is still not a primary mill.
+- **Craft.** Production Run: craft workshops ×1.25, premium and tech goods sell ×0.90. Atelier Edition: those goods sell ×1.25, the workshops ×0.90.
+- **Trade.** Bulk Desk: orders ×1.25, trade payouts ×1.15, trips 15% faster, street prices ×0.90. Boutique House: street prices ×1.25, orders ×0.85, trade payouts ×0.90.
+- The pair sits at the top of the branch in the Research sheet. A locked branch says why. The branch chip shows the active pick. The Replant confirm says the picks clear and to choose again. Trophies: Specialist, Five Schools.
+- `test/v262.py`. Release shots in `screenshots/history/v2.62/`. Design notes in `docs/research-capstones-v2.62.md`.
+
+### Changed
+- A pull request also runs `python3 test/v262.py`. The v2.61 check stays. Its save-stamp checks accept 2.61 or newer, because a loaded save is stamped with the version that is shipping.
+
+### Unchanged
+Recipes, research nodes, unit prices before a pick, and the Seed Shop. A capstone is a multiplier, not a flat pile of logs or coins, so ×50 and ×675 do not bring back a tiny sticker. A save from v2.61, v2.60, v2.55, v2.39 or v2.24 still loads, and a save with no picks has none. The first minutes of a run match v2.61.
+
+### Next ideas
+- Photo mode stays dropped. It is not part of this release and is not next.
+
 ## [2.61] — 2026-11-29
 
 **Forest-value price audit, and tests that do not depend on the clock.** A few counts were still the first-run sticker after a Replant. They now follow forest value, and at ×1 they are the v2.60 numbers. The suites that drifted under load now run on a seeded random and a fixed number of ticks. A save from v2.60 still loads. The first minutes of a run match v2.60. Logs stay raw material and are never sold.
