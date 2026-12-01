@@ -1,6 +1,6 @@
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.62';
+const VERSION='2.63';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -354,6 +354,9 @@ const ACH=[
   // v2.59 phase foremen. Missing staff and old saves report 0.
   {id:'fm1',g:'sys',t:'bronze',e:'🧢',n:'Shift Lead',d:'Promote a trained worker to phase foreman',p:()=>[typeof fmCount==='function'?fmCount():0,1]},
   {id:'fm3',g:'sys',t:'silver',e:'🏗️',n:'Three Shifts',d:'Have a foreman for Phase 1, 2 and 3',p:()=>[typeof fmCount==='function'?fmCount():0,3]},
+  // v2.63 foreman focus and the Plant Manager. A save with no pick reports Speed, so Right Focus stays at 0.
+  {id:'fmf',g:'sys',t:'bronze',e:'🎯',n:'Right Focus',d:'Set a phase foreman to Thrift or Safety',p:()=>[typeof fmOffSpeed==='function'?Math.min(1,fmOffSpeed()):0,1]},
+  {id:'pm1',g:'sys',t:'gold',e:'🎩',n:'Plant Manager',d:'Promote a skill-10 worker to Plant Manager once every phase has a foreman',p:()=>[typeof pmOf==='function'&&pmOf()?1:0,1]},
   // v2.62 research capstones. A save with no picks reports 0. The count is this run only; the trophy stays.
   {id:'cap1',g:'sys',t:'bronze',e:'🎓',n:'Specialist',d:'Pick a research capstone',p:()=>[typeof capCount==='function'?Math.min(1,capCount()):0,1]},
   {id:'cap5',g:'sys',t:'silver',e:'🏫',n:'Five Schools',d:'Hold a capstone in all five research branches',p:()=>[typeof capCount==='function'?capCount():0,5]},
@@ -577,9 +580,9 @@ function canFirstBuild(id){return id==='sawmill'?sawLogsOk():S.coins+1e-9>=bulkC
 function colRate(id){return COLLECTORS.find(c=>c.id===id).rate*M.col[id]*M.colAll*M.rep;}
 function logRatePot(){let t=0;for(const c of COLLECTORS) t+=S.collectors[c.id]*colRate(c.id);return t;}
 function logRate(){const base=logRatePot()*forestEff();return typeof staffApplyToLogRate==='function'?staffApplyToLogRate(base):base;}   // v2.7 + v2.14 lumberjack/driver
-function bSpeed(id){const l=S.buildings[id].lvl;const b=BMAP[id];return l*Math.pow(MS_MULT,msCount(l))*bRes(id)*M.bldAll*M.rep*(b.spd||1)*stoBonus(id)*mgrSpd(id)*(typeof staffMillSpd==='function'?staffMillSpd(id):1)*(typeof specSpd==='function'?specSpd(id):1)*(typeof wsSpd==='function'?wsSpd(id):1)*(typeof mishSpd==='function'?mishSpd(id):1)*pressCap(id)*(typeof fmAura==='function'?fmAura(id):1);}   // v2.59 phase foreman   // v2.22 workstations   // v2.17 specialisation / retool
-/* v2.17: input per item = manager thrift × specialisation (lean −20…40 %, high-speed +15 %) */
-function bInMult(id){return mgrIn(id)*(typeof specIn==='function'?specIn(id):1)*(typeof wsIn==='function'?wsIn(id):1);}
+function bSpeed(id){const l=S.buildings[id].lvl;const b=BMAP[id];return l*Math.pow(MS_MULT,msCount(l))*bRes(id)*M.bldAll*M.rep*(b.spd||1)*stoBonus(id)*mgrSpd(id)*(typeof staffMillSpd==='function'?staffMillSpd(id):1)*(typeof specSpd==='function'?specSpd(id):1)*(typeof wsSpd==='function'?wsSpd(id):1)*(typeof mishSpd==='function'?mishSpd(id):1)*pressCap(id)*(typeof fmAura==='function'?fmAura(id):1)*(typeof pmAura==='function'?pmAura(id):1);}   // v2.63 plant manager on non-phase buildings   // v2.59 phase foreman   // v2.22 workstations   // v2.17 specialisation / retool
+/* v2.17: input per item = manager thrift × specialisation (lean −20…40 %, high-speed +15 %) × a Thrift foreman (v2.63) */
+function bInMult(id){return mgrIn(id)*(typeof specIn==='function'?specIn(id):1)*(typeof wsIn==='function'?wsIn(id):1)*(typeof fmIn==='function'?fmIn(id):1);}
 /* v2.15.1 saw yield: from Lv 50 the Sawmill gets more planks out of every log (milestones ×1.6, plus +5 % per level above 50),
    so one Sawmill keeps up with the many plank-hungry buildings that come later. Inputs (logs) are unchanged. */
 function sawYieldAt(l){const ms=msCount(l);return Math.pow(1.6,Math.max(0,ms-2))*(1+Math.max(0,l-50)/20);}
@@ -886,7 +889,7 @@ function sellAll(id){
 function doPrestige(){
   const g=pendingSeeds(); if(g<1) return false;
   const keep={seeds:S.seeds+g,prestiges:S.prestiges+1,...rpKeep(g),lifetimeEarned:S.lifetimeEarned,lifetimeClicks:S.lifetimeClicks,ob:Object.assign({},S.ob||{st:'old',step:0}),   // v2.38: the guide state survives a Replant
-    firstStart:S.firstStart,playTime:S.playTime,autosell:Object.assign({},S.autosell),muted:S.muted,prefs:Object.assign({autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},S.prefs),wx:S.wx,mgr:Object.assign({},S.mgr),station:{lvl:stationLvl()},fireStats:Object.assign({},S.fireStats),research:Object.assign({},S.research),rp:S.rp,staff:(()=>{const st=S.staff||{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false};return {team:(st.team||[]).map(w=>Object.assign({},w,{train:w.train?Object.assign({},w.train):null,traits:(w.traits||[]).slice(),energy:100})),candidates:[],nextRefresh:40,nextReroll:0,seq:st.seq||0,unpaid:false,capHi:Object.assign({},st.capHi||{}),capNoted:st.capNoted||0};})(),   // v2.22.1: hiring limits never drop
+    firstStart:S.firstStart,playTime:S.playTime,autosell:Object.assign({},S.autosell),muted:S.muted,prefs:Object.assign({autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},S.prefs),wx:S.wx,mgr:Object.assign({},S.mgr),station:{lvl:stationLvl()},fireStats:Object.assign({},S.fireStats),research:Object.assign({},S.research),rp:S.rp,staff:(()=>{const st=S.staff||{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false};return {team:(st.team||[]).map(w=>Object.assign({},w,{train:w.train?Object.assign({},w.train):null,traits:(w.traits||[]).slice(),energy:100,ffn:0})),candidates:[],nextRefresh:40,nextReroll:0,seq:st.seq||0,unpaid:false,capHi:Object.assign({},st.capHi||{}),capNoted:st.capNoted||0};})(),   // v2.63: focus and Plant Manager stay; the first focus change of the new run is free   // v2.22.1: hiring limits never drop
     trade:{lvl:harborLvl(),routes:Object.assign({},S.trade.routes),fleet:[],dem:S.trade.dem,spike:null,nextDrift:0,nextSpike:0,stats:Object.assign({},S.trade.stats),seq:S.trade.seq||0,repeat:S.trade.repeat},ach:Object.assign({},S.ach),golden:S.golden,
     orders:{offer:null,active:null,offers:[],acts:[],next:100,done:(S.orders&&S.orders.done)||0,failed:(S.orders&&S.orders.failed)||0,hist:((S.orders&&S.orders.hist)||[]).slice(-5),
       chain:null,chNext:0,chDone:(S.orders&&S.orders.chDone)||0,chFailed:(S.orders&&S.orders.chFailed)||0,chEarned:(S.orders&&S.orders.chEarned)||0,chHist:((S.orders&&S.orders.chHist)||[]).slice(-4)},   // v2.34: the project in hand ends, counters stay

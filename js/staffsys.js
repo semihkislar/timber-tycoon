@@ -151,7 +151,7 @@ function staffSlots(bid){
 }
 function staffSlotUsed(bid){return staffAtBuilding(bid).length;}
 function staffCanAssign(w,bid){
-  if(!w||w.fm===1||w.fm===2||w.fm===3||(w.role!=='mill'&&w.role!=='engineer')) return false;   // v2.59: a phase foreman is not on a station
+  if(!w||w.fm===1||w.fm===2||w.fm===3||w.pm||(w.role!=='mill'&&w.role!=='engineer')) return false;   // v2.59: a phase foreman is not on a station; v2.63 neither is the Plant Manager
   if(!S.buildings[bid]||!S.buildings[bid].lvl) return false;
   if(w.assign===bid) return true;
   const used=staffAtBuilding(bid).filter(x=>x.id!==w.id).length;
@@ -160,7 +160,7 @@ function staffCanAssign(w,bid){
 
 /* ---- effect hooks (modest stacking, founding excluded from mill/eng to avoid double-count with mgr*) ----
    v2.59: a phase foreman is running the column, not their old job, so the role bonus pauses. */
-function staffColumn(w){return !!(w&&(w.fm===1||w.fm===2||w.fm===3));}
+function staffColumn(w){return !!(w&&((w.fm===1||w.fm===2||w.fm===3)||w.pm));}   // v2.63: the Plant Manager is not also working their old job
 function staffMillSpd(bid){
   let b=1;
   for(const w of staffAtBuilding(bid)) if(w.role==='mill'&&!w.founding&&!staffColumn(w)) b+=STAFF_FX.mill.p*staffSkillEff(w);

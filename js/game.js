@@ -1,7 +1,7 @@
 /* Timber Tycoon bundle. Built by tools/build_js.py — edit js/*.js, then rebuild. */
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.62';
+const VERSION='2.63';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -355,6 +355,9 @@ const ACH=[
   // v2.59 phase foremen. Missing staff and old saves report 0.
   {id:'fm1',g:'sys',t:'bronze',e:'🧢',n:'Shift Lead',d:'Promote a trained worker to phase foreman',p:()=>[typeof fmCount==='function'?fmCount():0,1]},
   {id:'fm3',g:'sys',t:'silver',e:'🏗️',n:'Three Shifts',d:'Have a foreman for Phase 1, 2 and 3',p:()=>[typeof fmCount==='function'?fmCount():0,3]},
+  // v2.63 foreman focus and the Plant Manager. A save with no pick reports Speed, so Right Focus stays at 0.
+  {id:'fmf',g:'sys',t:'bronze',e:'🎯',n:'Right Focus',d:'Set a phase foreman to Thrift or Safety',p:()=>[typeof fmOffSpeed==='function'?Math.min(1,fmOffSpeed()):0,1]},
+  {id:'pm1',g:'sys',t:'gold',e:'🎩',n:'Plant Manager',d:'Promote a skill-10 worker to Plant Manager once every phase has a foreman',p:()=>[typeof pmOf==='function'&&pmOf()?1:0,1]},
   // v2.62 research capstones. A save with no picks reports 0. The count is this run only; the trophy stays.
   {id:'cap1',g:'sys',t:'bronze',e:'🎓',n:'Specialist',d:'Pick a research capstone',p:()=>[typeof capCount==='function'?Math.min(1,capCount()):0,1]},
   {id:'cap5',g:'sys',t:'silver',e:'🏫',n:'Five Schools',d:'Hold a capstone in all five research branches',p:()=>[typeof capCount==='function'?capCount():0,5]},
@@ -578,9 +581,9 @@ function canFirstBuild(id){return id==='sawmill'?sawLogsOk():S.coins+1e-9>=bulkC
 function colRate(id){return COLLECTORS.find(c=>c.id===id).rate*M.col[id]*M.colAll*M.rep;}
 function logRatePot(){let t=0;for(const c of COLLECTORS) t+=S.collectors[c.id]*colRate(c.id);return t;}
 function logRate(){const base=logRatePot()*forestEff();return typeof staffApplyToLogRate==='function'?staffApplyToLogRate(base):base;}   // v2.7 + v2.14 lumberjack/driver
-function bSpeed(id){const l=S.buildings[id].lvl;const b=BMAP[id];return l*Math.pow(MS_MULT,msCount(l))*bRes(id)*M.bldAll*M.rep*(b.spd||1)*stoBonus(id)*mgrSpd(id)*(typeof staffMillSpd==='function'?staffMillSpd(id):1)*(typeof specSpd==='function'?specSpd(id):1)*(typeof wsSpd==='function'?wsSpd(id):1)*(typeof mishSpd==='function'?mishSpd(id):1)*pressCap(id)*(typeof fmAura==='function'?fmAura(id):1);}   // v2.59 phase foreman   // v2.22 workstations   // v2.17 specialisation / retool
-/* v2.17: input per item = manager thrift × specialisation (lean −20…40 %, high-speed +15 %) */
-function bInMult(id){return mgrIn(id)*(typeof specIn==='function'?specIn(id):1)*(typeof wsIn==='function'?wsIn(id):1);}
+function bSpeed(id){const l=S.buildings[id].lvl;const b=BMAP[id];return l*Math.pow(MS_MULT,msCount(l))*bRes(id)*M.bldAll*M.rep*(b.spd||1)*stoBonus(id)*mgrSpd(id)*(typeof staffMillSpd==='function'?staffMillSpd(id):1)*(typeof specSpd==='function'?specSpd(id):1)*(typeof wsSpd==='function'?wsSpd(id):1)*(typeof mishSpd==='function'?mishSpd(id):1)*pressCap(id)*(typeof fmAura==='function'?fmAura(id):1)*(typeof pmAura==='function'?pmAura(id):1);}   // v2.63 plant manager on non-phase buildings   // v2.59 phase foreman   // v2.22 workstations   // v2.17 specialisation / retool
+/* v2.17: input per item = manager thrift × specialisation (lean −20…40 %, high-speed +15 %) × a Thrift foreman (v2.63) */
+function bInMult(id){return mgrIn(id)*(typeof specIn==='function'?specIn(id):1)*(typeof wsIn==='function'?wsIn(id):1)*(typeof fmIn==='function'?fmIn(id):1);}
 /* v2.15.1 saw yield: from Lv 50 the Sawmill gets more planks out of every log (milestones ×1.6, plus +5 % per level above 50),
    so one Sawmill keeps up with the many plank-hungry buildings that come later. Inputs (logs) are unchanged. */
 function sawYieldAt(l){const ms=msCount(l);return Math.pow(1.6,Math.max(0,ms-2))*(1+Math.max(0,l-50)/20);}
@@ -887,7 +890,7 @@ function sellAll(id){
 function doPrestige(){
   const g=pendingSeeds(); if(g<1) return false;
   const keep={seeds:S.seeds+g,prestiges:S.prestiges+1,...rpKeep(g),lifetimeEarned:S.lifetimeEarned,lifetimeClicks:S.lifetimeClicks,ob:Object.assign({},S.ob||{st:'old',step:0}),   // v2.38: the guide state survives a Replant
-    firstStart:S.firstStart,playTime:S.playTime,autosell:Object.assign({},S.autosell),muted:S.muted,prefs:Object.assign({autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},S.prefs),wx:S.wx,mgr:Object.assign({},S.mgr),station:{lvl:stationLvl()},fireStats:Object.assign({},S.fireStats),research:Object.assign({},S.research),rp:S.rp,staff:(()=>{const st=S.staff||{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false};return {team:(st.team||[]).map(w=>Object.assign({},w,{train:w.train?Object.assign({},w.train):null,traits:(w.traits||[]).slice(),energy:100})),candidates:[],nextRefresh:40,nextReroll:0,seq:st.seq||0,unpaid:false,capHi:Object.assign({},st.capHi||{}),capNoted:st.capNoted||0};})(),   // v2.22.1: hiring limits never drop
+    firstStart:S.firstStart,playTime:S.playTime,autosell:Object.assign({},S.autosell),muted:S.muted,prefs:Object.assign({autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},S.prefs),wx:S.wx,mgr:Object.assign({},S.mgr),station:{lvl:stationLvl()},fireStats:Object.assign({},S.fireStats),research:Object.assign({},S.research),rp:S.rp,staff:(()=>{const st=S.staff||{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false};return {team:(st.team||[]).map(w=>Object.assign({},w,{train:w.train?Object.assign({},w.train):null,traits:(w.traits||[]).slice(),energy:100,ffn:0})),candidates:[],nextRefresh:40,nextReroll:0,seq:st.seq||0,unpaid:false,capHi:Object.assign({},st.capHi||{}),capNoted:st.capNoted||0};})(),   // v2.63: focus and Plant Manager stay; the first focus change of the new run is free   // v2.22.1: hiring limits never drop
     trade:{lvl:harborLvl(),routes:Object.assign({},S.trade.routes),fleet:[],dem:S.trade.dem,spike:null,nextDrift:0,nextSpike:0,stats:Object.assign({},S.trade.stats),seq:S.trade.seq||0,repeat:S.trade.repeat},ach:Object.assign({},S.ach),golden:S.golden,
     orders:{offer:null,active:null,offers:[],acts:[],next:100,done:(S.orders&&S.orders.done)||0,failed:(S.orders&&S.orders.failed)||0,hist:((S.orders&&S.orders.hist)||[]).slice(-5),
       chain:null,chNext:0,chDone:(S.orders&&S.orders.chDone)||0,chFailed:(S.orders&&S.orders.chFailed)||0,chEarned:(S.orders&&S.orders.chEarned)||0,chHist:((S.orders&&S.orders.chHist)||[]).slice(-4)},   // v2.34: the project in hand ends, counters stay
@@ -2707,8 +2710,9 @@ function fireRisk(bid){
   for(const m of MANAGERS) if(m.skill==='safety'&&mgrLvl(m.bid)) r*=1-.02*mgrLvl(m.bid)*RARITY[m.r].rm;
   if(typeof staffEngFire==='function') r*=staffEngFire(bid);
   if(typeof staffFireCut==='function') r*=(1-staffFireCut());
+  if(typeof fmSafe==='function'){const s=fmSafe(bid); if(s>0&&s<=1&&isFinite(s)) r*=s;}   // v2.63 Safety foreman, on top of the Fire Marshal and the station
   if(S.wx){const w=weatherId();if(w==='rain'||w==='snow') r*=.7;if(seasonIdx()===3) r*=1.2;}
-  return r;
+  return r>0?r:0;
 }
 function startFire(bid){
   if(!S.buildings[bid]||!S.buildings[bid].lvl||onFire(bid)) return false;
@@ -2801,14 +2805,18 @@ function staffWorkerCard(w){
   const train=w.train?`🎓 training ${Math.max(0,Math.ceil(w.train.left))}s → ${w.train.to}`:`skill ${w.skill}${w.skill>=STAFF_SKILL_MAX?' ★':''}`;
   const en=Math.round(w.energy||100);
   const col=typeof fmPhase==='function'?fmPhase(w):0;
+  const plant=typeof pmIs==='function'&&pmIs(w);
   let btns='';
   if(w.founding&&w.mgrId){
     const m=MGR_MAP[w.mgrId]; if(m){const b=mgrBtnHtml(m); btns=`<button class="btn buy small mg-btn staff-btn" data-mgr="${m.id}" ${b.dis?'disabled':''}>${b.h}</button>`;}
   } else {
-    if(!col&&(w.role==='mill'||w.role==='engineer')) btns+=`<button class="btn wood small staff-btn" data-assign="${w.id}">${w.assign?'↔ Move':'📍 Assign'}</button>`;
-    if(!w.train&&(w.skill||1)<STAFF_SKILL_MAX) btns+=`<button class="btn buy small staff-btn" data-train="${w.id}">🎓 Train → ${(w.skill||1)+1}<small>🪙 ${fmt(staffTrainCost(w))}</small></button>`;
+    if(!col&&!plant&&(w.role==='mill'||w.role==='engineer')) btns+=`<button class="btn wood small staff-btn" data-assign="${w.id}">${w.assign?'↔ Move':'📍 Assign'}</button>`;
+    if(!w.train&&(w.skill||1)<STAFF_SKILL_MAX&&!plant) btns+=`<button class="btn buy small staff-btn" data-train="${w.id}">🎓 Train → ${(w.skill||1)+1}<small>🪙 ${fmt(staffTrainCost(w))}</small></button>`;
     if(typeof fmOpen==='function'&&fmOpen()&&typeof fmEligible==='function'&&fmEligible(w)) btns+=`<button class="btn gold small staff-btn" data-fmp="${w.id}" style="min-height:44px">🧢 Promote</button>`;
+    if(col) btns+=`<button class="btn wood small staff-btn" data-fff="${w.id}" style="min-height:44px">${typeof fmFocusLabel==='function'?fmFocusLabel(fmFocus(w)):'Speed'} · Focus</button>`;
     if(col) btns+=`<button class="btn ghost small staff-btn" data-fmd="${w.id}" style="min-height:44px">Demote</button>`;
+    if(typeof pmGate==='function'&&pmGate()&&typeof pmEligible==='function'&&pmEligible(w)&&!(typeof pmOf==='function'&&pmOf())) btns+=`<button class="btn gold small staff-btn" data-pmp="${w.id}" style="min-height:44px">🎩 Plant Manager</button>`;
+    if(plant) btns+=`<button class="btn ghost small staff-btn" data-pmd="${w.id}" style="min-height:44px">Step down</button>`;
     if(staffCapRoom(w.role)<0) btns+=`<button class="btn ghost small staff-btn sc-go" data-letgo="${w.id}">${staffLetGoArm===w.id?'Tap again to let go':'Let go'}</button>`;   // v2.22.1: only when the role is over its limit
   }
   const fl=(typeof SW!=='undefined'&&SW.flashWid===w.id&&performance.now()<SW.flashUntil)?' sw-flash':'', sl=(typeof SW!=='undefined'&&SW.sel===w.id)?' sw-sel':'';
@@ -2816,7 +2824,7 @@ function staffWorkerCard(w){
   return `<div class="mgr-card hired staff-card${fl}${sl}${staffOnBreak(w)?' on-break':''}" data-wid="${w.id}" style="--rc:${R.c}"><button class="mg-p sw-find" data-find="${w.id}" title="Show ${w.name} in the world" aria-label="Show ${w.name} in the world">${staffPortrait(w,52)}<span class="sw-pin">📍</span></button>
     <div class="mg-b"><div class="mg-n">${w.founding?'⭐ ':''}${w.name} <span class="mg-r">${w.founding?'Foreman · ':''}${R.n}</span></div>
     <div class="mg-s">${role.e} ${role.n} · ${train}${w.founding?' · wage waived':` · 🪙 ${fr(wage)}/s`}</div>
-    <div class="mg-k">${col?`🧢 Phase ${TIER_S[col]} foreman · +${Math.round(fmPct(w)*1000)/10}% speed on that column`:`${role.effect(w.skill)} · ${assign}`}</div>${!w.train&&(w.skill||1)<STAFF_SKILL_MAX?`<div class="mg-tg">🎓 Next level: ${staffTrainGain(w).txt}</div>`:''}${stx?`<div class="mg-st">${stx}</div>`:''}
+    <div class="mg-k">${col?`🧢 Phase ${TIER_S[col]} · ${fmFocusLabel(fmFocus(w))} · ${fmEffectText(w)} on that column`:plant?`🎩 Plant Manager · +3% speed on the Research Lab`:`${role.effect(w.skill)} · ${assign}`}</div>${!w.train&&!plant&&(w.skill||1)<STAFF_SKILL_MAX?`<div class="mg-tg">🎓 Next level: ${staffTrainGain(w).txt}</div>`:''}${stx?`<div class="mg-st">${stx}</div>`:''}
     <div class="mg-g">${traits||'—'}${!(S.prefs&&S.prefs.fatigue===false)&&!(w.traits||[]).includes('steady')?` · ⚡ ${en}%`:''}${staffState().unpaid&&!w.founding?' · <b style="color:#b33">unpaid 50%</b>':''}</div></div>
     <div class="staff-actions">${btns}</div></div>`;
 }
@@ -2918,7 +2926,7 @@ function updateStaff(){
   const st=staffState();
   const dot=$('staffDot'); if(dot) dot.classList.toggle('hidden',curSheet==='staff'||!(Object.keys(S.fires).length||st.candidates.some(c=>S.coins>=staffHireCostOf(c)&&staffCapRoom(c.role)>0)||MANAGERS.some(m=>!mgrLvl(m.bid)&&mgrAvail(m)&&S.coins>=mgrHireCost(m))));
   if(curSheet!=='staff') return;
-  const sig=stationLvl()+'|'+stationVisible()+'|'+Math.round(stationCost())+'|'+staffTab+'|'+st.team.map(w=>w.id+':'+(w.skill||0)+':'+(w.assign||'')+':'+(w.fm||0)+':'+(w.train?1:0)+':'+Math.round(w.energy||0)+(w.brk?'b':'')).join(',')+'|'+(typeof SW!=='undefined'?SW.sel:'')+'|'+st.candidates.map(c=>c.id).join(',')+'|'+MANAGERS.map(m=>mgrLvl(m.bid)+(mgrAvail(m)?'a':'')).join(',')+'|'+Object.keys(S.fires).join()+'|'+(st.unpaid?1:0)+'|'+staffCapsAll().map(c=>c.n+'/'+c.cap).join()+'|'+(staffLetGoArm||'')+'|'+(typeof fmOpen==='function'&&fmOpen()?1:0);
+  const sig=stationLvl()+'|'+stationVisible()+'|'+Math.round(stationCost())+'|'+staffTab+'|'+st.team.map(w=>w.id+':'+(w.skill||0)+':'+(w.assign||'')+':'+(w.fm||0)+':'+(w.ff||'')+':'+(w.ffn||0)+':'+(w.pm?1:0)+':'+(w.train?1:0)+':'+Math.round(w.energy||0)+(w.brk?'b':'')).join(',')+'|'+(typeof SW!=='undefined'?SW.sel:'')+'|'+st.candidates.map(c=>c.id).join(',')+'|'+MANAGERS.map(m=>mgrLvl(m.bid)+(mgrAvail(m)?'a':'')).join(',')+'|'+Object.keys(S.fires).join()+'|'+(st.unpaid?1:0)+'|'+staffCapsAll().map(c=>c.n+'/'+c.cap).join()+'|'+(staffLetGoArm||'')+'|'+(typeof fmOpen==='function'&&fmOpen()?1:0)+'|'+(typeof pmGate==='function'&&pmGate()?1:0)+'|'+(typeof pmOf==='function'&&pmOf()?1:0);
   if(sig!==staffSig){staffSig=sig;const l=stationLvl(),n=st.team.length;
     const fl=Object.keys(S.fires);
     let h=fl.length?`<div class="fire-note">🔥 <b>Fire at the ${fl.map(b=>BMAP[b].name).join(', ')}!</b> Tap the flames in the scene${l?' — the fire brigade is on its way.':'.'}</div>`:'';
@@ -2961,7 +2969,7 @@ function renderStaffTab(){
     const hired=MANAGERS.filter(m=>mgrLvl(m.bid)&&!st.team.some(w=>w.mgrId===m.id));
     if(hired.length){h+=`<h4>👔 Managers <span class="mg-count">${hired.length}</span></h4><div class="list">`+hired.map(m=>mgrCardHtml(m)).join('')+`</div>`;}
     h+=`<div class="legend">Founding foremen (from your old managers) keep their bonuses and pay no wage. New hires take a wage and add role bonuses. Mill workers & engineers need a building assignment. Hiring a foreman follows forest value, and after a Replant at least 25 seconds of income; a first run pays the original price.</div>`;
-    if(typeof fmOpen==='function'&&fmOpen()) h+=`<div class="legend fm-note">A worker at skill ${FM_SKILL} or higher can run one phase column. One per phase. The column gains +5% speed at skill 5 and +10% at skill 10, on top of managers, workstations and research. They keep their wage. While they run the column they are not also working their old job. A Replant keeps them with the rest of the team.</div>`;
+    if(typeof fmOpen==='function'&&fmOpen()) h+=`<div class="legend fm-note">A worker at skill ${FM_SKILL} or higher can run one phase column. One per phase. Speed is +5% at skill 5 and +10% at skill 10. Thrift cuts that column's input by the same amount, and output stays put. Safety cuts fire and breakdown risk by the same amount, on top of the Fire Marshal, the Fire Station and insurance. The first focus change each run is free. They keep their wage, and while they run the column they are not also working their old job. Once all three phases have a foreman, a skill-10 worker can become Plant Manager: +3% speed at the Research Lab. A Replant keeps the team, the foremen, their focus and the Plant Manager.</div>`;
     body.innerHTML=h;
     wireMgrCards(body);
     body.querySelectorAll('.mgr-card[data-id]').forEach(mgrCardUpdate);
@@ -2973,7 +2981,10 @@ function renderStaffTab(){
       if(staffLetGoArm===id){staffLetGoArm=null;staffLetGo(id);} else {staffLetGoArm=id;setTimeout(()=>{if(staffLetGoArm===id){staffLetGoArm=null;staffSig='';}},4000);} staffSig='';render();});
     body.querySelectorAll('[data-train]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(staffStartTrain(b.dataset.train)){staffSig='';render();}});
     body.querySelectorAll('[data-fmp]').forEach(b=>b.onclick=e=>{e.stopPropagation();fmPromoteSheet(b.dataset.fmp);});
+    body.querySelectorAll('[data-fff]').forEach(b=>b.onclick=e=>{e.stopPropagation();fmFocusSheet(b.dataset.fff);});
     body.querySelectorAll('[data-fmd]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(fmDemote(b.dataset.fmd)){staffSig='';render();}});
+    body.querySelectorAll('[data-pmp]').forEach(b=>b.onclick=e=>{e.stopPropagation();pmPromoteSheet(b.dataset.pmp);});
+    body.querySelectorAll('[data-pmd]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(pmDemote(b.dataset.pmd)){staffSig='';render();}});
     wireTrainAll(body);
     body.querySelectorAll('[data-find]').forEach(b=>b.onclick=e=>{e.stopPropagation();if(typeof swFind==='function') swFind(b.dataset.find);});
     body.querySelectorAll('[data-mgr]').forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.mgr;if(mgrLvl(MGR_MAP[id].bid)) levelMgr(id); else hireMgr(id); staffMigrateFromMgr(); staffSig='';render();});
@@ -3045,13 +3056,14 @@ function updateBldMgr(b){
   const fb=$('bpFire'); if(fb){const f=S.fires[b.id];fb.classList.toggle('hidden',!f);if(f){const ft=`🔥 <b>On fire!</b> Tap the flames in the scene (${Math.ceil(f.hp)} left)${f.eta>=0?(f.t<f.eta?` · 🚒 arriving in ${Math.ceil(f.eta-f.t)}s`:' · 🚒 spraying'):''}`;if(fb._t!==ft){fb.innerHTML=ft;fb._t=ft;}}}
   if(!S.buildings[b.id]||!S.buildings[b.id].lvl){el.classList.add('hidden');el.dataset.sig='';return;}
   const m=MGR_OF[b.id], crew=staffAtBuilding(b.id).filter(w=>!w.founding), slots=staffSlots(b.id), used=staffSlotUsed(b.id);
-  const free=staffState().team.filter(w=>(w.role==='mill'||w.role==='engineer')&&!w.assign&&!w.founding&&!(w.fm===1||w.fm===2||w.fm===3)).length;
+  const free=staffState().team.filter(w=>(w.role==='mill'||w.role==='engineer')&&!w.assign&&!w.founding&&!(w.fm===1||w.fm===2||w.fm===3)&&!w.pm).length;
   const ph=typeof BTIER==='object'?(BTIER[b.id]||0):0, fw=ph&&typeof fmOf==='function'?fmOf(ph):null;
-  const sig=b.id+'|'+(m?m.id+(mgrAvail(m)?'a':''):'')+'|'+crew.map(w=>w.id+':'+w.skill+':'+(staffOnBreak(w)?1:0)).join(',')+'|'+used+'/'+slots+'|'+free+'|'+(fw?fw.id+':'+fw.skill:'')+'|'+(typeof fmOpen==='function'&&fmOpen()?1:0);
+  const pm=typeof pmOf==='function'?pmOf():null;
+  const sig=b.id+'|'+(m?m.id+(mgrAvail(m)?'a':''):'')+'|'+crew.map(w=>w.id+':'+w.skill+':'+(staffOnBreak(w)?1:0)).join(',')+'|'+used+'/'+slots+'|'+free+'|'+(fw?fw.id+':'+fw.skill+':'+(fw.ff||'speed'):'')+'|'+(pm?pm.id:'')+'|'+(typeof fmOpen==='function'&&fmOpen()?1:0);
   if(el.dataset.sig!==sig){el.dataset.sig=sig;let h='';
-    if(ph&&fw){const pct=Math.round(fmPct(fw)*1000)/10;
-      h+=`<div class="fm-line" id="bpFm">🧢 <b>${fw.name}</b> runs Phase ${TIER_S[ph]} · <b>+${pct}%</b> speed on every building in this column</div>`;}
+    if(ph&&fw) h+=`<div class="fm-line" id="bpFm">🧢 <b>${fw.name}</b> runs Phase ${TIER_S[ph]} · ${fmFocusLabel(fmFocus(fw))} · <b>${fmEffectText(fw)}</b> on every building in this column</div>`;
     else if(ph&&typeof fmOpen==='function'&&fmOpen()) h+=`<div class="fm-line" id="bpFm">🧢 No phase foreman on Phase ${TIER_S[ph]} yet</div>`;
+    if(!ph&&pm&&b.id==='lab') h+=`<div class="fm-line" id="bpFm">🎩 <b>${pm.name}</b> · Plant Manager · <b>+3%</b> speed at this lab</div>`;
     if(m) h+=`<h4>👔 Foreman</h4>`+mgrCardHtml(m,true);
     h+=`<h4>👷 Staff here <span class="mg-count">${used}/${slots}</span></h4><div class="bst-list">`;
     for(const w of crew){const R=STAFF_ROLES[w.role];
@@ -3083,6 +3095,41 @@ function fmPromoteSheet(wid){
     bg.querySelectorAll('[data-fmg]').forEach(btn=>btn.onclick=()=>{
       if(fmPromote(btn.dataset.fmg,+btn.dataset.ph)){staffPickClose();staffSig='';render();}
     });
+  });
+}
+/* v2.63: Speed, Thrift or Safety. The first change this run is free; the price is on the row before it is charged. */
+function fmFocusSheet(wid){
+  const w=staffState().team.find(x=>x.id===wid); if(!w||typeof fmPhase!=='function'||!fmPhase(w)) return;
+  const cur=fmFocus(w), free=fmFocusFree(w), cost=fmFocusCost();
+  const rows=[
+    ['speed','⚡','Speed','The v2.59 aura: the column works faster. Output and input both rise.'],
+    ['thrift','♻️','Thrift','The column uses less input. Output stays where it is, so the next phase is not left short.'],
+    ['safety','🧯','Safety','Lower fire and breakdown risk in this column, on top of the Fire Marshal, the station and insurance. Repairs finish sooner.']
+  ];
+  let h=`<div class="as-head">${staffPortrait(w,44)}<div><div class="as-h">Focus for <b>${w.name}</b></div><div class="as-sub">Phase ${TIER_S[w.fm]} · skill ${w.skill} · ${free?'the first change this run is free':`a change costs 🪙 ${fmt(cost)}`}</div></div></div>
+    <div class="as-lab">Pick a focus</div><div class="as-list">`;
+  for(const [id,e,n,d] of rows){
+    const here=cur===id, afford=here||free||S.coins+1e-9>=cost;
+    const why=here?'Current focus':free?'Free this run':afford?`🪙 ${fmt(cost)}`:`Need 🪙 ${fmt(cost-S.coins)} more`;
+    h+=`<button class="as-row${here?' cur':''}" data-ffs="${w.id}" data-ff="${id}" ${here||!afford?'disabled':''}><span class="as-ic">${e}</span>
+      <span class="as-tx"><b>${n}</b><small>${d} ${why}</small></span></button>`;
+  }
+  h+=`</div>`;
+  staffPickOpen(h,bg=>{
+    bg.querySelectorAll('[data-ffs]').forEach(btn=>btn.onclick=()=>{
+      if(fmSetFocus(btn.dataset.ffs,btn.dataset.ff)){staffPickClose();staffSig='';render();}
+    });
+  });
+}
+/* v2.63: one skill-10 hire, only once every phase already has a foreman. */
+function pmPromoteSheet(wid){
+  const w=staffState().team.find(x=>x.id===wid); if(!w||typeof pmEligible!=='function'||!pmEligible(w)||!pmGate()||pmOf()) return;
+  const cost=pmCost(), afford=S.coins+1e-9>=cost;
+  const h=`<div class="as-head">${staffPortrait(w,44)}<div><div class="as-h">Plant Manager</div><div class="as-sub">${w.name} · skill ${w.skill} · +3% speed at the Research Lab</div></div></div>
+    <div class="legend">Every phase already has a foreman. This is the step above them. The lab is the building that sits outside the three columns. Premium workshops stay with the Phase 3 foreman. The foreman cap stays +10%.</div>
+    <button class="btn gold staff-btn" id="pmGo" ${afford?'':'disabled'} style="min-height:48px">${afford?`🎩 Promote · 🪙 ${fmt(cost)}`:`Need 🪙 ${fmt(cost-S.coins)} more`}</button>`;
+  staffPickOpen(h,bg=>{
+    const g=bg.querySelector('#pmGo'); if(g) g.onclick=()=>{if(pmPromote(w.id)){staffPickClose();staffSig='';render();}};
   });
 }
 function setupStaffUI(){}
@@ -3240,7 +3287,7 @@ function staffSlots(bid){
 }
 function staffSlotUsed(bid){return staffAtBuilding(bid).length;}
 function staffCanAssign(w,bid){
-  if(!w||w.fm===1||w.fm===2||w.fm===3||(w.role!=='mill'&&w.role!=='engineer')) return false;   // v2.59: a phase foreman is not on a station
+  if(!w||w.fm===1||w.fm===2||w.fm===3||w.pm||(w.role!=='mill'&&w.role!=='engineer')) return false;   // v2.59: a phase foreman is not on a station; v2.63 neither is the Plant Manager
   if(!S.buildings[bid]||!S.buildings[bid].lvl) return false;
   if(w.assign===bid) return true;
   const used=staffAtBuilding(bid).filter(x=>x.id!==w.id).length;
@@ -3249,7 +3296,7 @@ function staffCanAssign(w,bid){
 
 /* ---- effect hooks (modest stacking, founding excluded from mill/eng to avoid double-count with mgr*) ----
    v2.59: a phase foreman is running the column, not their old job, so the role bonus pauses. */
-function staffColumn(w){return !!(w&&(w.fm===1||w.fm===2||w.fm===3));}
+function staffColumn(w){return !!(w&&((w.fm===1||w.fm===2||w.fm===3)||w.pm));}   // v2.63: the Plant Manager is not also working their old job
 function staffMillSpd(bid){
   let b=1;
   for(const w of staffAtBuilding(bid)) if(w.role==='mill'&&!w.founding&&!staffColumn(w)) b+=STAFF_FX.mill.p*staffSkillEff(w);
@@ -3589,9 +3636,38 @@ function staffApplyCap(base){return base*(1+staffDockCap());}
    managers) are a different job and cannot take a column.
    In the world they walk that column. The name tag is a cached pill. Low graphics
    draws no tag and no extra hat. Late-game phones at the fit zoom hide the tag
-   the same way other info pills do ({lo:1} / dcOn). */
+   the same way other info pills do ({lo:1} / dcOn).
+
+   v2.63 STAFF CAREERS, PART 2: a focus, and a Plant Manager.
+   Each phase foreman has one focus. Speed is the v2.59 aura and the default, so a
+   save that never picked a focus loads as Speed and produces the same numbers.
+   Thrift turns the aura off and cuts that column's input by the same 5..10%
+   (fmIn, on the bInMult path the engineer and the Lean Line manager already use).
+   Output is unchanged, so the next phase is not starved and the previous phase is
+   not asked for more. Safety turns the aura off and multiplies fire risk and
+   breakdown odds in that column by the same 5..10% (fmSafe). It stacks with the
+   Fire Marshal, the Fire Station and insurance, and it never reaches 0. Breakdown
+   length uses the same mishBldMult hook the engineers already use, so a Safety
+   column is also repaired sooner.
+   The first focus change for each foreman each run is free. Later changes cost
+   keptCoin(FM_FOCUS_BASE, FM_FOCUS_SEC). A Replant keeps the focus and makes the
+   next change free again (ffn cleared with the run).
+   The Plant Manager is the step above the three foremen. The post opens only when
+   all three phases have a foreman. One more hired worker, at skill 10, not a
+   founding manager and not already a foreman, can take it. They add +3% speed
+   (PM_SPD) to every built building that is not in a phase column. Premium
+   workshops are Phase 3 (BTIER), so the only such building today is the Research
+   Lab. The foreman cap stays +10%: raising it would pull a single Speed column
+   further from the v2.59 made/need table, and the lab bonus is the small effect.
+   The price is keptCoin(PM_BASE, PM_SEC). They stay with the staff on Replant.
+   In the world they wear a white hard hat and walk the central lane and the
+   ground by the contract office. The name tag is the same cached pill, with the
+   same Low-graphics and {lo:1} / dcOn rules as a foreman. */
 const FM_SKILL=5, FM_LO=.05, FM_HI=.10, FM_CAP=.10, FM_BASE=80000, FM_SEC=40;
 const FM_PHASE_K={1:1,2:1.5,3:2};
+const FM_FOCUS_BASE=25000, FM_FOCUS_SEC=20;
+const PM_SKILL=10, PM_SPD=1.03, PM_BASE=400000, PM_SEC=60;
+const FM_FOCI={speed:1,thrift:1,safety:1};
 const FM={drawn:0};
 function fmOpen(){
   if(!S) return false;
@@ -3602,12 +3678,13 @@ function fmOpen(){
   return false;
 }
 function fmEligible(w){
-  if(!w||w.founding||w.train) return false;
+  if(!w||w.founding||w.train||w.pm) return false;
   if(typeof STAFF_ROLES==='undefined'||!STAFF_ROLES[w.role]) return false;
   const sk=+w.skill;
   return isFinite(sk)&&sk>=FM_SKILL;
 }
 function fmPhase(w){const ph=w&&+w.fm;return ph===1||ph===2||ph===3?ph:0;}
+function fmFocus(w){const f=w&&w.ff;return FM_FOCI[f]?f:'speed';}
 function fmOf(ph){
   ph=+ph; if(ph!==1&&ph!==2&&ph!==3) return null;
   const t=staffState().team;
@@ -3615,6 +3692,10 @@ function fmOf(ph){
   return null;
 }
 function fmCount(){let n=0;for(let ph=1;ph<=3;ph++) if(fmOf(ph)) n++;return n;}
+function fmOffSpeed(){
+  if(!S||!S.staff||!Array.isArray(S.staff.team)) return 0;
+  let n=0; for(const w of S.staff.team) if(fmPhase(w)&&fmFocus(w)!=='speed') n++; return n;
+}
 function fmPct(w){
   if(!w) return 0;
   const sk=Math.max(FM_SKILL,Math.min(typeof STAFF_SKILL_MAX==='number'?STAFF_SKILL_MAX:10,+w.skill||FM_SKILL));
@@ -3623,12 +3704,26 @@ function fmPct(w){
   const p=FM_LO+(FM_HI-FM_LO)*t;
   return (p>0&&isFinite(p))?Math.min(FM_CAP,p):0;
 }
+function fmPhaseOfBld(id){const t=typeof BTIER==='object'?(BTIER[id]||0):0;return t===1||t===2||t===3?t:0;}
 function fmAura(id){
-  const t=typeof BTIER==='object'?(BTIER[id]||0):0;
-  if(t<1||t>3) return 1;
-  const w=fmOf(t); if(!w) return 1;
+  const t=fmPhaseOfBld(id); if(!t) return 1;
+  const w=fmOf(t); if(!w||fmFocus(w)!=='speed') return 1;
   const p=fmPct(w);
   return 1+(p>0&&isFinite(p)?Math.min(FM_CAP,p):0);
+}
+/* Thrift: less input, same output. 0.95 at skill 5, 0.90 at skill 10, never below 0.90. */
+function fmIn(id){
+  const t=fmPhaseOfBld(id); if(!t) return 1;
+  const w=fmOf(t); if(!w||fmFocus(w)!=='thrift') return 1;
+  const p=fmPct(w); const cut=(p>0&&isFinite(p))?Math.min(FM_CAP,p):0;
+  return Math.max(1-FM_CAP,1-cut);
+}
+/* Safety: multiply fire and breakdown odds. 0.95 at skill 5, 0.90 at skill 10, never 0. */
+function fmSafe(id){
+  const t=fmPhaseOfBld(id); if(!t) return 1;
+  const w=fmOf(t); if(!w||fmFocus(w)!=='safety') return 1;
+  const p=fmPct(w); const cut=(p>0&&isFinite(p))?Math.min(FM_CAP,p):0;
+  const m=1-cut; return (m>0&&isFinite(m))?m:1;
 }
 function fmPhaseBuilt(ph){
   ph=+ph; if(ph!==1&&ph!==2&&ph!==3||typeof BUILDINGS==='undefined') return false;
@@ -3646,6 +3741,15 @@ function fmCost(ph){
   const base=FM_BASE*(FM_PHASE_K[ph]||1);
   return typeof keptCoin==='function'?keptCoin(base,FM_SEC):base*(typeof cs==='function'?cs():1);
 }
+function fmFocusFree(w){return !!(w&&fmPhase(w)&&!(+w.ffn>0));}
+function fmFocusCost(){return typeof keptCoin==='function'?keptCoin(FM_FOCUS_BASE,FM_FOCUS_SEC):FM_FOCUS_BASE*(typeof cs==='function'?cs():1);}
+function fmFocusLabel(f){return f==='thrift'?'Thrift':f==='safety'?'Safety':'Speed';}
+function fmEffectText(w){
+  const pct=Math.round(fmPct(w)*1000)/10, f=fmFocus(w);
+  if(f==='thrift') return '−'+pct+'% input';
+  if(f==='safety') return '−'+pct+'% fire and breakdown risk';
+  return '+'+pct+'% speed';
+}
 function fmPromote(wid,ph){
   ph=+ph;
   if(ph!==1&&ph!==2&&ph!==3) return false;
@@ -3660,13 +3764,14 @@ function fmPromote(wid,ph){
   if(!(cost>0)||!isFinite(cost)||S.coins+1e-9<cost) return false;
   S.coins-=cost;
   w.fm=ph;
+  if(!FM_FOCI[w.ff]) w.ff='speed';
+  if(!(+w.ffn>=0)||!isFinite(+w.ffn)) w.ffn=0;
   if(w.assign&&(w.role==='mill'||w.role==='engineer')) w.assign=null;
   if(typeof computeMods==='function') M=computeMods();
   if(typeof staffSig!=='undefined') staffSig='';
   if(typeof SW!=='undefined') SW.sig='';
-  const pct=Math.round(fmPct(w)*1000)/10;
   const label=typeof TIER_S!=='undefined'?TIER_S[ph]:String(ph);
-  if(typeof toast==='function') toast(`🧢 <b>${w.name}</b> runs Phase ${label} · +${pct}% speed on that column`);
+  if(typeof toast==='function') toast(`🧢 <b>${w.name}</b> runs Phase ${label} · ${fmEffectText(w)} on that column`);
   if(typeof sfx==='function') sfx('unlock');
   if(typeof checkAch==='function') checkAch();
   return true;
@@ -3680,6 +3785,75 @@ function fmDemote(wid){
   if(typeof SW!=='undefined') SW.sig='';
   const label=typeof TIER_S!=='undefined'?TIER_S[ph]:String(ph);
   if(typeof toast==='function') toast(`🧢 <b>${w.name}</b> steps down from Phase ${label}`);
+  if(typeof sfx==='function') sfx('buy');
+  return true;
+}
+function fmSetFocus(wid,f){
+  if(!FM_FOCI[f]) return false;
+  const w=staffState().team.find(x=>x&&x.id===wid);
+  if(!w||!fmPhase(w)) return false;
+  if(fmFocus(w)===f) return false;
+  const free=fmFocusFree(w);
+  const cost=free?0:fmFocusCost();
+  if(cost>0&&(!(cost>0)||!isFinite(cost)||S.coins+1e-9<cost)) return false;
+  if(cost>0) S.coins-=cost;
+  w.ff=f; w.ffn=(+w.ffn>0?Math.floor(+w.ffn):0)+1;
+  if(typeof computeMods==='function') M=computeMods();
+  if(typeof staffSig!=='undefined') staffSig='';
+  if(typeof SW!=='undefined') SW.sig='';
+  const label=typeof TIER_S!=='undefined'?TIER_S[w.fm]:String(w.fm);
+  const pay=cost>0?` · 🪙 ${typeof fmt==='function'?fmt(cost):Math.round(cost)}`:'';
+  if(typeof toast==='function') toast(`🧢 <b>${w.name}</b> · Phase ${label} focus: ${fmFocusLabel(f)} · ${fmEffectText(w)}${pay}`);
+  if(typeof sfx==='function') sfx(cost>0?'buy':'unlock');
+  if(typeof checkAch==='function') checkAch();
+  return true;
+}
+/* ---------- Plant Manager: one skill-10 hire, once all three phases have a foreman ---------- */
+function pmIs(w){return !!(w&&w.pm&&!w.founding&&!fmPhase(w));}
+function pmOf(){
+  if(!S||typeof staffState!=='function') return null;
+  const t=staffState().team;
+  for(let i=0;i<t.length;i++) if(pmIs(t[i])) return t[i];
+  return null;
+}
+function pmGate(){return fmOpen()&&fmCount()===3;}
+function pmEligible(w){
+  if(!w||w.founding||w.train||w.pm||fmPhase(w)) return false;
+  if(typeof STAFF_ROLES==='undefined'||!STAFF_ROLES[w.role]) return false;
+  const sk=+w.skill;
+  return isFinite(sk)&&sk>=PM_SKILL;
+}
+function pmAura(id){
+  if(!pmOf()) return 1;
+  if(fmPhaseOfBld(id)) return 1;
+  return PM_SPD;
+}
+function pmCost(){return typeof keptCoin==='function'?keptCoin(PM_BASE,PM_SEC):PM_BASE*(typeof cs==='function'?cs():1);}
+function pmPromote(wid){
+  if(!pmGate()||pmOf()) return false;
+  const w=staffState().team.find(x=>x&&x.id===wid);
+  if(!pmEligible(w)) return false;
+  const cost=pmCost();
+  if(!(cost>0)||!isFinite(cost)||S.coins+1e-9<cost) return false;
+  S.coins-=cost;
+  w.pm=1;
+  if(w.assign&&(w.role==='mill'||w.role==='engineer')) w.assign=null;
+  if(typeof computeMods==='function') M=computeMods();
+  if(typeof staffSig!=='undefined') staffSig='';
+  if(typeof SW!=='undefined') SW.sig='';
+  if(typeof toast==='function') toast(`🎩 <b>${w.name}</b> is Plant Manager · +3% speed on the Research Lab`);
+  if(typeof sfx==='function') sfx('unlock');
+  if(typeof checkAch==='function') checkAch();
+  return true;
+}
+function pmDemote(wid){
+  const w=staffState().team.find(x=>x&&x.id===wid);
+  if(!w||!w.pm) return false;
+  w.pm=0;
+  if(typeof computeMods==='function') M=computeMods();
+  if(typeof staffSig!=='undefined') staffSig='';
+  if(typeof SW!=='undefined') SW.sig='';
+  if(typeof toast==='function') toast(`🎩 <b>${w.name}</b> steps down as Plant Manager`);
   if(typeof sfx==='function') sfx('buy');
   return true;
 }
@@ -3697,6 +3871,13 @@ function fmSpots(ph){
     const P2=swBldPts(b.id,0);
     if(P2&&P2.c) out.push(P2.c);
   }
+  return out;
+}
+/* the central lane, plus one step off the contract office. The office sits in the helper strip; the lane is the aisle between the phase columns. */
+function pmSpots(){
+  const out=[];
+  if(typeof uvIJ==='function'){for(const u of [18,26,34]) out.push(uvIJ(u,1.15));}
+  if(typeof OFFICE!=='undefined') out.push([OFFICE.ci+.15, OFFICE.cj+1.65]);
   return out;
 }
 /* full-speed supply and demand per good (logs left out: they are not sold). Tests and the balance note read this. */
@@ -3729,39 +3910,48 @@ function fmTagsDraw(ctx){
   if(typeof SW==='undefined'||!SW.hits) return;
   const z=scene.cam.z;
   for(const a of SW.hits){
-    const w=a.w; if(!w||!fmPhase(w)) continue;
+    const w=a.w; if(!w) continue;
+    const fore=fmPhase(w), plant=!!w.pm&&!fore;
+    if(!fore&&!plant) continue;
     const p=P(a.i,a.j), s=w2s(p[0],p[1]);
     const y=s[1]-62*z;
     if(s[0]<-80||s[0]>scene.w+80||y<-40||y>scene.h+40) continue;
-    const name=(w.name||'Foreman').split(' ')[0];
-    pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#fff8e4',fg:'#3a2410',stroke:'#e0b040',lw:1.5,padX:8,padY:3});
+    const name=(w.name||(plant?'Manager':'Foreman')).split(' ')[0];
+    if(plant) pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#f7fbff',fg:'#1e3348',stroke:'#9eb4cc',lw:1.5,padX:8,padY:3});
+    else pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#fff8e4',fg:'#3a2410',stroke:'#e0b040',lw:1.5,padX:8,padY:3});
     FM.drawn++;
   }
 }
 function fmFlowLine(){
-  if(typeof fmCount!=='function'||!fmCount()) return '';
   const bits=[];
   for(let ph=1;ph<=3;ph++){
     const w=fmOf(ph); if(!w) continue;
     const label=typeof TIER_S!=='undefined'?TIER_S[ph]:String(ph);
-    const pct=Math.round(fmPct(w)*1000)/10;
-    bits.push(`${label} ${(w.name||'').split(' ')[0]} +${pct}%`);
+    bits.push(`${label} ${(w.name||'').split(' ')[0]} ${fmEffectText(w)}`);
   }
+  const pm=pmOf();
+  if(pm) bits.push(`Plant ${(pm.name||'').split(' ')[0]} +3% lab`);
   if(!bits.length) return '';
   return `<div class="lg-flow fm-flow">🧢 <b>Foremen</b> ${bits.join(' · ')}</div>`;
 }
-/* old and damaged saves: one foreman per phase, only a trained hired worker, never a bad value */
+/* old and damaged saves: one foreman per phase, at most one Plant Manager, focus is Speed unless it is a real pick */
 function fmNorm(o){
   const st=o&&o.staff; if(!st||!Array.isArray(st.team)) return o;
   const seen={};
+  let pm=0;
   for(const w of st.team){
     if(!w||typeof w!=='object') continue;
     const ph=+w.fm;
     const sk=+w.skill;
-    if(ph!==1&&ph!==2&&ph!==3){w.fm=0; continue;}
-    if(w.founding||!(sk>=FM_SKILL)||!isFinite(sk)){w.fm=0; continue;}
-    if(seen[ph]){w.fm=0; continue;}
-    seen[ph]=1; w.fm=ph;
+    const trained=isFinite(sk)&&sk>=FM_SKILL&&!w.founding;
+    if(ph!==1&&ph!==2&&ph!==3||!trained||seen[ph]) w.fm=0;
+    else {seen[ph]=1; w.fm=ph;}
+    if(!FM_FOCI[w.ff]) w.ff='speed';
+    const n=+w.ffn; w.ffn=(n>0&&isFinite(n))?Math.min(99,Math.floor(n)):0;
+    const want=!!w.pm;
+    w.pm=0;
+    if(!want||pm||w.founding||fmPhase(w)||!(sk>=PM_SKILL)||!isFinite(sk)) continue;
+    w.pm=1; pm=1;
   }
   return o;
 }
@@ -4454,7 +4644,9 @@ function mishSpd(bid){const b=S.mish&&S.mish.broke&&S.mish.broke[bid];return b&&
 function mishStationDodge(){return Math.min(.5,.1*stationLvl());}
 /* breakdown modifiers for one building: workstations (−3 %/level, down to ×0.4) × assigned engineers (same cut as fire) */
 function mishBldMult(bid){let ws=0;if(typeof wsHas==='function'&&wsHas(bid)) for(let k=0;k<3;k++) ws+=wsLvl(bid,k);
-  let f=Math.max(.4,1-.03*ws);if(typeof staffEngFire==='function') f*=staffEngFire(bid);return f;}
+  let f=Math.max(.4,1-.03*ws);if(typeof staffEngFire==='function') f*=staffEngFire(bid);
+  if(typeof fmSafe==='function'){const s=fmSafe(bid); if(s>0&&s<1&&isFinite(s)) f*=s;}   // v2.63: a Safety foreman cuts the odds and the repair, and never zeroes them
+  return f>0?f:0.4;}
 function mishRepairCost(bid){const b=mishState().broke[bid];if(!b) return 0;return Math.max(25*cs(),20*mishInc()*Math.max(.15,b.left/b.dur)*(b.slow?.5:1));}
 function mishGoods(){return RES.filter(r=>r.id!=='logs'&&canSell(r.id)&&S.res[r.id]>1&&price(r.id)>0).map(r=>[r.id,S.res[r.id]*price(r.id)]);}
 /* weight of each setback right now: season / weather / night shift the odds */
@@ -4495,7 +4687,9 @@ function mishApply(id){
   else if(id==='breakdown'){const b=mishPickBld();
     const dur=Math.round(R_(60,100)*Math.max(.5,mishBldMult(b.id)));mishState().broke[b.id]={left:dur,dur};at=b.id;
     txt=`The ${b.name} broke down: repairs take ${fmtTime(dur)}. Pay to repair it now, or wait.`;}
-  else if(id==='lightning'){const C=MAIN_BLD.filter(b=>FIRE_RISK[b.id]&&S.buildings[b.id].lvl&&!onFire(b.id));const b=C[Math.floor(Math.random()*C.length)];
+  else if(id==='lightning'){const C=MAIN_BLD.filter(b=>FIRE_RISK[b.id]&&S.buildings[b.id].lvl&&!onFire(b.id));
+    let t=0;const W=C.map(b=>{const s=typeof fmSafe==='function'?fmSafe(b.id):1;const q=(s>0&&isFinite(s))?s:1;t+=q;return q;});
+    let r=t>0?Math.random()*t:0,b=C.length?C[C.length-1]:null;for(let i=0;i<C.length;i++){if(r<W[i]){b=C[i];break;}r-=W[i];}
     if(!b||!startFire(b.id)) return false;at=b.id;txt=`Lightning hit the ${b.name} and set it on fire! Tap the flames${stationLvl()?' (the fire brigade is coming)':''}.`;}
   else if(id==='audit'){let n=Math.min(S.coins*.02,90*inc);const back=n*insCut();n-=back;S.coins-=n;v=n;at='coins';
     txt=`The tax office found a missing receipt: fine 🪙${fmt(n)}${back>0?` (insurance covered 🪙${fmt(back)})`:''}.`;}
@@ -5667,9 +5861,10 @@ function rpConfirm(){
   const body=`<div class="rp-cf-gain">+${fmt(g)} 🌱 <small>Legacy ${fmt(L)} → <b>${fmt(L+g)}</b> · production ×${fx2(P)} → <b>×${fx2(P2)}</b></small></div>
   <div class="rp-cf">
    <div class="rp-cf-col reset"><b>🔄 Resets</b><ul><li>Coins &amp; stock</li><li>Buildings &amp; levels</li><li>Collectors &amp; planters</li><li>Upgrades &amp; wood species</li><li>Premium Area</li><li>Storage, orders in progress</li><li>Run goals</li><li>South-gate village (best stage stays)</li><li>Research capstones (pick again next run)</li></ul></div>
-   <div class="rp-cf-col keep"><b>✅ Stays</b><ul><li>Forest Legacy &amp; Seeds</li><li>Seed Shop ${keepShop}</li><li>Research tree</li><li>Staff &amp; managers</li><li>Phase foremen (with the staff)</li><li>Fire station, power plant</li><li>Builders' &amp; Shipping Yard</li><li>Harbour &amp; trade routes</li><li>Trophies, line picks, stats</li>${typeof bpUnlocked==='function'&&bpUnlocked()?'<li>📐 Blueprints</li>':''}</ul></div>
+   <div class="rp-cf-col keep"><b>✅ Stays</b><ul><li>Forest Legacy &amp; Seeds</li><li>Seed Shop ${keepShop}</li><li>Research tree</li><li>Staff &amp; managers</li><li>Phase foremen, their focus, and the Plant Manager</li><li>Fire station, power plant</li><li>Builders' &amp; Shipping Yard</li><li>Harbour &amp; trade routes</li><li>Trophies, line picks, stats</li>${typeof bpUnlocked==='function'&&bpUnlocked()?'<li>📐 Blueprints</li>':''}</ul></div>
   </div>${typeof bpReplantHtml==='function'?bpReplantHtml():''}
   <div class="legend">${typeof capReplantNote==='function'?capReplantNote():'Research capstones last one run. A Replant clears them, so you pick again once Tier V is open.'}</div>
+  <div class="legend">The team stays, including phase foremen and the Plant Manager. A foreman's focus stays with them. The first focus change of the new run is free again.</div>
   <div class="legend">The new run is priced in your forest's value (×${fx2(Math.pow(legacyOf(L+g)*(1+.25*shopLvl('soil'))*Math.sqrt((1+.5*shopLvl('crews'))*(1+.5*shopLvl('mills')))*(1+.1*shopLvl('market'))*TREES[Math.min(shopLvl('arbor'),TREES.length-1)].mult,RPC.csE))}): costs and goals grow with it, so the climb stays meaningful.</div>`;
   confirmModal('🌱 Replant the Forest?',body,'Replant',()=>{if(typeof bpBeforeReplant==='function') bpBeforeReplant();if(doPrestige()!==false){closeSheet();fitCamera();if(S.seeds>0&&shopAffordable()) setTimeout(()=>{if(curSheet) return;openSheet('co');rpTabOpen('shop');},700);/* v2.28.1: never replaces a sheet the player opened meanwhile */}});
 }
@@ -11539,13 +11734,15 @@ const SW_LOOKS=new Map();
 /* the in-world look: the worker's own face/hair (v2.14 look) + role-coloured hard hat, hi-vis vest and work clothes */
 function swLook(w){
   const L=w.look||STAFF_LOOKS[0], C=SW_ROLE[w.role]||SW_ROLE.mill;
-  // v2.59: a phase foreman wears a yellow hard hat. Low graphics keeps the ordinary role colours, so it draws nothing extra.
-  const boss=!!(w.fm===1||w.fm===2||w.fm===3)&&!(typeof gfxLow==='function'&&gfxLow());
-  const key=w.role+'|'+(L.f?1:0)+'|'+(L.skin|0)+'|'+(L.hair|0)+'|'+(L.style||'short')+'|'+(L.beard|0)+'|'+(L.glasses?1:0)+'|'+(boss?1:0);
+  // v2.59: a phase foreman wears a yellow hard hat. v2.63: the Plant Manager wears a white one. Low graphics keeps the ordinary role colours.
+  const low=typeof gfxLow==='function'&&gfxLow();
+  const boss=!!(w.fm===1||w.fm===2||w.fm===3)&&!low;
+  const plant=!!w.pm&&!boss&&!low;
+  const key=w.role+'|'+(L.f?1:0)+'|'+(L.skin|0)+'|'+(L.hair|0)+'|'+(L.style||'short')+'|'+(L.beard|0)+'|'+(L.glasses?1:0)+'|'+(boss?1:0)+'|'+(plant?1:0);
   let o=SW_LOOKS.get(key); if(o) return o;
   const hair=HAIRS[L.hair|0]||HAIRS[0];
   o={female:!!L.f,skin:SKINS[L.skin|0]||SKINS[0],hair,style:L.style==='crew'?'crew':(L.style||'short'),beard:L.beard===1?hair:null,mus:L.beard===2?hair:null,
-    hat:'hard',hatc:boss?'#f2d21a':C.hat,shirt:boss?'#3a2418':C.shirt,plaid:C.plaid||null,vest:boss?'#f7e27a':C.vest,pants:C.pants,boots:'#1a1a1e',glasses:!!L.glasses};
+    hat:'hard',hatc:boss?'#f2d21a':plant?'#ffffff':C.hat,shirt:boss?'#3a2418':plant?'#1e3348':C.shirt,plaid:C.plaid||null,vest:boss?'#f7e27a':plant?'#f4f7fb':C.vest,pants:plant?'#2a3344':C.pants,boots:'#1a1a1e',glasses:!!L.glasses};
   SW_LOOKS.set(key,o); return o;
 }
 function swFatigueOn(w){return !(S.prefs&&S.prefs.fatigue===false)&&!(w.traits||[]).includes('steady');}
@@ -11577,6 +11774,12 @@ function swNextJob(a,w){
     if(pts.length){a.leg=(a.leg||0)+1; const p=pts[a.leg%pts.length];
       return {to:p,pose:a.leg%3===0?'point':a.leg%3===1?'clip':'stand',tm:2.6};}
   }
+  // v2.63: the Plant Manager walks the central lane and the ground by the contract office.
+  if(w.pm&&!(w.fm===1||w.fm===2||w.fm===3)&&typeof pmSpots==='function'){
+    const pts=pmSpots();
+    if(pts.length){a.leg=(a.leg||0)+1; const p=pts[a.leg%pts.length];
+      return {to:p,pose:a.leg%2?'point':'clip',tm:2.8};}
+  }
   switch(w.role){
     case 'lumberjack':{const t=swPickTree(a);if(!t){const lg=LANDINGS[a.zone];return {to:swNear([lg.i+.6,lg.j+.6],.8),pose:'look',tm:3};}
       a.tree=t;a.side=Math.random()<.5?'R':'L';return {to:workSpot(t,a.side),pose:'chop',tm:4+Math.random()*3,face:a.side==='R'?-1:1};}
@@ -11596,13 +11799,13 @@ function swNextJob(a,w){
 }
 function swSeat(a){const n=SW_SEATS.length, s=SW_SEATS[a.seat%n], ring=Math.floor(a.seat/n)*.55; return [CAMP.i+s[0]*(1+ring*.5),CAMP.j+s[1]*(1+ring*.5)];}
 function swHome(a,w){
-  if(w.fm===1||w.fm===2||w.fm===3){const j=swNextJob(a,w);a.job=null;return j.to;}   // v2.59: start on their column, not at the old job
+  if(w.fm===1||w.fm===2||w.fm===3||w.pm){const j=swNextJob(a,w);a.job=null;return j.to;}   // v2.59 / v2.63: start on the column or the lane, not at the old job
   if(w.role==='lumberjack'){const lg=LANDINGS[a.zone];return [lg.i+.5,lg.j+.5];}const j=swNextJob(a,w);a.job=null;return j.to;}
 
 /* ---------- sync + simulation ---------- */
 function swSync(){
   const team=staffState().team;
-  const sig=team.map(w=>w.id+':'+w.role+':'+(w.assign||'')+':'+(w.founding?1:0)+':'+(w.fm||0)).join(',');
+  const sig=team.map(w=>w.id+':'+w.role+':'+(w.assign||'')+':'+(w.founding?1:0)+':'+(w.fm||0)+':'+(w.pm?1:0)).join(',');
   if(sig===SW.sig&&SW.teamRef===team) return;
   SW.sig=sig; SW.teamRef=team;
   const old=SW.map, list=[], map=new Map(), per={};
@@ -11610,8 +11813,8 @@ function swSync(){
     if(w.founding) continue;   // founding foremen are drawn as the building's manager
     const k=per[w.role]=(per[w.role]===undefined?0:per[w.role]+1);
     let a=old.get(w.id);
-    if(!a||a.role!==w.role||a.assign!==w.assign||(a.fm||0)!==(w.fm||0)){
-      a={wid:w.id,role:w.role,assign:w.assign,fm:w.fm||0,k,zone:k%2?'L':'T',i:0,j:0,st:'go',tm:0,ph:Math.random()*6,wt:Math.random(),fx:1,back:false,pose:'stand',
+    if(!a||a.role!==w.role||a.assign!==w.assign||(a.fm||0)!==(w.fm||0)||(a.pm?1:0)!==(w.pm?1:0)){
+      a={wid:w.id,role:w.role,assign:w.assign,fm:w.fm||0,pm:w.pm?1:0,k,zone:k%2?'L':'T',i:0,j:0,st:'go',tm:0,ph:Math.random()*6,wt:Math.random(),fx:1,back:false,pose:'stand',
         alpha:0,fade:1,rest:false,seat:-1,job:null,tree:null,nb:6+Math.random()*10,bub:null,vis:false};
       const h=swHome(a,w); a.i=h[0];a.j=h[1];a.ti=a.i;a.tj=a.j;
     }
@@ -11653,7 +11856,8 @@ function swStep(a,dt){
 }
 function swBubbleText(a){
   const w=a.w;
-  if(w&&(w.fm===1||w.fm===2||w.fm===3)&&typeof fmPct==='function'&&typeof TIER_S!=='undefined') return `🧢 +${Math.round(fmPct(w)*100)}%`;
+  if(w&&w.pm&&!(w.fm===1||w.fm===2||w.fm===3)) return '🎩 +3% lab';
+  if(w&&(w.fm===1||w.fm===2||w.fm===3)&&typeof fmEffectText==='function') return `🧢 ${fmEffectText(w)}`;
   const se=staffSkillEff(w); if(!(se>0)) return null; const R=STAFF_ROLES[w.role]; if(!R) return null;
   const v=x=>x>=9.5?Math.round(x):Math.round(x*10)/10;
   switch(w.role){
@@ -11769,9 +11973,11 @@ function swFind(wid){
 }
 /* status line on the Team card */
 function swStatus(w){
+  if(w.pm&&!(w.fm===1||w.fm===2||w.fm===3)) return '🎩 Plant Manager · walking the lane · +3% at the Research Lab';
   if((w.fm===1||w.fm===2||w.fm===3)&&typeof TIER_S!=='undefined'){
-    const pct=typeof fmPct==='function'?Math.round(fmPct(w)*1000)/10:0;
-    return `🧢 Running Phase ${TIER_S[w.fm]} · +${pct}% speed`;
+    const fx=typeof fmEffectText==='function'?fmEffectText(w):'';
+    const name=typeof fmFocusLabel==='function'?fmFocusLabel(typeof fmFocus==='function'?fmFocus(w):'speed'):'Speed';
+    return `🧢 Running Phase ${TIER_S[w.fm]} · ${name} · ${fx}`;
   }
   if(w.founding) return w.assign&&BMAP[w.assign]?`📋 Running the ${BMAP[w.assign].name}`:'📋 Foreman';
   const en=typeof w.energy==='number'?w.energy:100;
@@ -13189,7 +13395,7 @@ window.TT={get S(){return S;},set S(v){S=v;},GFX,gfxSet,gfxLow,gfxMode,simulate,
   staffTrainCost,staffTrainTime,staffTrainGain,staffTrainAllPlan,staffTrainAll,staffTrainAllSheet,staffEco,staffIncRef,STAFF_FX,STAFF_R0,
   staffWageOf,staffHireCostOf,staffWageTotal,staffOutputRate,staffMillSpd,staffEngIn,staffForkBonus,staffChopBonus,staffHaulBonus,staffSlots,staffCanAssign,staffAtBuilding,staffHiredCount,staffTick,
   staffCap,staffCapNow,staffCapCount,staffCapRoom,staffCapsAll,staffOverCap,staffLetGo,staffAssignSheet,staffPickForBld,staffPickClose,STAFF_CAPS,staffColumn,
-  FM_SKILL,FM_LO,FM_HI,FM_CAP,FM_BASE,FM_SEC,FM,fmOpen,fmEligible,fmPhase,fmOf,fmCount,fmPct,fmAura,fmPhaseBuilt,fmCost,fmPromote,fmDemote,fmSpots,fmBalance,fmNorm,fmFlowLine,fmTagsDraw,
+  FM_SKILL,FM_LO,FM_HI,FM_CAP,FM_BASE,FM_SEC,FM_FOCUS_BASE,FM_FOCUS_SEC,PM_SKILL,PM_SPD,PM_BASE,PM_SEC,FM,fmOpen,fmEligible,fmPhase,fmFocus,fmOf,fmCount,fmOffSpeed,fmPct,fmAura,fmIn,fmSafe,fmPhaseBuilt,fmCost,fmFocusFree,fmFocusCost,fmFocusLabel,fmEffectText,fmPromote,fmDemote,fmSetFocus,pmIs,pmOf,pmGate,pmEligible,pmAura,pmCost,pmPromote,pmDemote,fmSpots,pmSpots,fmBalance,fmNorm,fmFlowLine,fmTagsDraw,
   get staffTabCur(){return staffTab;},set staffTabCur(v){staffTab=v;},
   // v2.15 staff in the world
   SW,SW_ROLE,SW_CAP,swLook,swHit,swOpenCard,swFind,swStatus,swSync,staffOnBreak,staffBreakRate,STAFF_BREAK_AT,STAFF_BREAK_REFILL,
