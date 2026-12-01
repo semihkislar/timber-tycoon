@@ -686,6 +686,8 @@ body.sheet-on #fabs,body.sheet-on #jumpBar,body.sheet-on #attnTip{opacity:0;poin
 .assign-sheet{width:min(480px,100%);max-height:min(80vh,640px);display:flex;flex-direction:column;gap:8px;background:var(--paper);color:var(--ink);border:3px solid #c99560;border-bottom:none;border-radius:20px 20px 0 0;
   padding:12px 12px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -10px 34px rgba(0,0,0,.35);animation:asUp .22s cubic-bezier(.2,.9,.3,1.05)}
 @media (min-width:721px) and (min-height:521px){.as-bg{align-items:center}.assign-sheet{border-bottom:3px solid #c99560;border-radius:20px}}
+/* v2.63: on a phone the sheet is pinned to the screen bottom, so the toolbar has to live in the padding */
+@media (max-width:720px){.assign-sheet{padding:12px 12px calc(12px + var(--bb) + env(safe-area-inset-bottom))}}
 @keyframes asFade{from{opacity:0}to{opacity:1}}
 @keyframes asUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 .as-head{display:flex;align-items:center;gap:10px}

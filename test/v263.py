@@ -421,11 +421,23 @@ with sync_playwright() as p:
         row=E(pg, r'''()=>{const el=document.querySelector('[data-ff="thrift"]'); if(!el) return null; el.scrollIntoView({block:"center"}); const r=el.getBoundingClientRect();
           return {h:r.height, w:r.width, top:r.top, bottom:r.bottom, vh:innerHeight, dis:el.disabled};}''')
         ok(row and row['h']>=44 and row['w']>=44 and not row['dis'] and row['top']>=0 and row['bottom']<=row['vh']+1, f'{dev}: Thrift is a full row on the focus sheet ({row})')
+        if dev=='iPhone 13':
+            pg.evaluate(r'''()=>{const s=document.querySelector(".assign-sheet"); if(!s) return null; return Promise.all(s.getAnimations().map(a=>a.finished));}''')
+            fc=E(pg, r'''()=>{const el=document.getElementById("asClose"); if(!el) return null; const r=el.getBoundingClientRect(); const bar=document.getElementById("bottombar").getBoundingClientRect();
+              return {top:r.top, bottom:r.bottom, bar:bar.top, vh:innerHeight};}''')
+            ok(fc and fc['bottom']<=fc['bar'] and fc['bottom']<=fc['vh'], f'{dev}: focus Cancel sits above the toolbar and inside the viewport ({fc})')
         tap(pg, '[data-ff="thrift"]'); paint(pg, 2)
         ok(E(pg,'fmOf(1)&&fmOf(1).ff')=='thrift', f'{dev}: touch sets Thrift')
         E(pg, r'''()=>{if(TT.setSheetState)TT.setSheetState("full"); const b=document.querySelector("[data-pmp]"); if(b) b.scrollIntoView({block:"center"});}''')
         paint(pg, 1)
         tap(pg, '[data-pmp]'); paint(pg, 2)
+        if dev=='iPhone 13':
+            pg.evaluate(r'''()=>{const s=document.querySelector(".assign-sheet"); if(!s) return null; return Promise.all(s.getAnimations().map(a=>a.finished));}''')
+            box=E(pg, r'''()=>{const go=document.getElementById("pmGo"), cl=document.getElementById("asClose"); if(!go||!cl) return null;
+              const g=go.getBoundingClientRect(), c=cl.getBoundingClientRect(), bar=document.getElementById("bottombar").getBoundingClientRect();
+              return {pmTop:g.top, pmBottom:g.bottom, cancelTop:c.top, cancelBottom:c.bottom, bar:bar.top, vh:innerHeight};}''')
+            ok(box and box['pmBottom']<=box['bar'] and box['cancelBottom']<=box['bar'] and box['pmBottom']<=box['vh'] and box['cancelBottom']<=box['vh'],
+               f'{dev}: Promote and Cancel sit above the toolbar and inside the viewport ({box})')
         tap(pg, '#pmGo'); paint(pg, 2)
         ok(E(pg,'pmOf()&&pmOf().name')=='Eda Kaya', f'{dev}: touch promotes the Plant Manager')
         if dev=='iPhone 13':
