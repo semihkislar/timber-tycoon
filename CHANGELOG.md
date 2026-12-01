@@ -5,6 +5,47 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.63] — 2026-12-01
+
+**A foreman can specialise, and a Plant Manager can run the lab.** Each phase foreman keeps the v2.59 speed aura unless you pick Thrift or Safety. Once all three phases have a foreman, one more skill-10 worker can become Plant Manager. A save from v2.62 still loads. A foreman with no focus loads as Speed and behaves the same. The first minutes of a run match v2.62. Logs stay raw material and are never sold.
+
+### Added
+- **Foreman focus** (`js/foremen.js`). On the Team card, **Focus** opens Speed, Thrift and Safety. The building sheet and Supply Flow name the choice. Speed is the default.
+- **Speed** is the v2.59 aura. Skill 5 is +5% speed. Skill 10 is +10%. It never goes past +10%. It multiplies with the manager, the workstation set and research.
+- **Thrift** turns that aura off. The column uses 5% less input at skill 5 and 10% less at skill 10, on the same input path as an engineer and a Lean Line manager. Output stays where it was, so the next phase is not left short and the previous phase is not asked for more.
+- **Safety** turns the aura off. Fire risk and breakdown odds in that column fall by the same 5..10%. The cut multiplies with the Fire Marshal, the Fire Station and insurance, and it stays above zero. A breakdown in that column is also shorter, on the same repair hook the engineers already use.
+- **The first focus change** for each foreman each run is free. The next one costs 25,000 coins times forest value, and after a Replant at least 20 seconds of income. A Replant keeps the focus and makes the next change free again.
+- **Plant Manager.** The post opens only when Phase 1, 2 and 3 each have a foreman. Promote one more hired worker at skill 10. They cannot be a founding manager or a phase foreman. The effect is +3% speed at the Research Lab, the only production building that is not in a phase column. Premium workshops are Phase 3, so they stay with that foreman. The foreman cap stays +10%. The price is 400,000 coins times forest value, and after a Replant at least 60 seconds of income. They stay with the staff on Replant.
+- **In the yard.** The Plant Manager wears a white hard hat and walks the central lane, with a stop by the contract office. The name tag is a cached picture, with the same Low-graphics and late-game phone rules as a foreman's tag.
+- Trophies: Right Focus (a Thrift or Safety pick), Plant Manager. The Replant confirm says the team stays, including the foremen, their focus and the Plant Manager.
+- `test/v263.py`. Release shots in `screenshots/history/v2.63/`. Design notes in `docs/staff-careers-v2.63.md`.
+
+### Balance
+Same levels in every line (Phase 1 and 2 at Lv 28, the rest at Lv 16), full speed, made ÷ need. Speed on Phase 1 raises the goods that column makes and leaves the later columns' output where it was. Thrift on Phase 1 uses 10% fewer logs (8,198/s → 7,379/s) and does not change plank output. Safety does not move a single ratio. With a Speed foreman on every phase the ratios stay put. Thrift on every phase leaves output put and lowers what each column consumes, so the ratios rise. A Plant Manager does not move the phase columns. The lab's paper use rises 3%, which is 0.06% of paper demand, so the paper ratio still reads 0.51.
+
+| | Planks | Chips | Veneer | Chairs | Paper | Plywood |
+|---|---:|---:|---:|---:|---:|---:|
+| No foreman | 0.12 | 0.32 | 0.08 | 0.12 | 0.51 | 0.39 |
+| Phase 1 Speed +10% | 0.13 | 0.35 | 0.09 | 0.12 | 0.51 | 0.39 |
+| Phase 1 Thrift −10% | 0.12 | 0.32 | 0.08 | 0.12 | 0.51 | 0.39 |
+| Phase 1 Safety −10% | 0.12 | 0.32 | 0.08 | 0.12 | 0.51 | 0.39 |
+| All three Speed | 0.12 | 0.32 | 0.08 | 0.12 | 0.51 | 0.39 |
+| All three Thrift | 0.13 | 0.36 | 0.09 | 0.14 | 0.56 | 0.43 |
+| Plant Manager | 0.12 | 0.32 | 0.08 | 0.12 | 0.51 | 0.39 |
+| All three Speed and a Plant Manager | 0.12 | 0.32 | 0.08 | 0.12 | 0.51 | 0.39 |
+
+A 20 s run of one Sawmill: Speed earns about +10% (33.3k → 36.7k). Thrift sells the same planks from 10% fewer logs. Safety matches the run with no foreman. No logs are sold.
+
+### Changed
+- A pull request also runs `python3 test/v263.py`. The v2.62 check stays.
+- `test/v234.py` now runs in the serial group. Its late-game chain-completion sim has failed under a two-worker pool and passes on its own. The assertion is unchanged.
+
+### Unchanged
+Recipes, building costs, order rewards, the foreman speed cap, and the price of hiring a foreman. A phase foreman with no saved focus is Speed, and the aura is the v2.59 number. A save from v2.62, v2.61, v2.59, v2.55, v2.39 or v2.24 still loads. A damaged staff block keeps one trained foreman per phase and at most one Plant Manager. The first minutes of a run match v2.62. Graphics quality and the frame cap are unchanged.
+
+### Next ideas
+- Photo mode stays dropped. It is not part of this release and is not next.
+
 ## [2.62] — 2026-11-30
 
 **Research specialist capstones.** At Tier V, each of the five branches offers a choice of two specialisations. The choice lasts for this run. A Replant clears it, and you pick again. A save from v2.61 still loads. The first minutes of a run match v2.61. Logs stay raw material and are never sold.

@@ -39,7 +39,9 @@ function mishSpd(bid){const b=S.mish&&S.mish.broke&&S.mish.broke[bid];return b&&
 function mishStationDodge(){return Math.min(.5,.1*stationLvl());}
 /* breakdown modifiers for one building: workstations (−3 %/level, down to ×0.4) × assigned engineers (same cut as fire) */
 function mishBldMult(bid){let ws=0;if(typeof wsHas==='function'&&wsHas(bid)) for(let k=0;k<3;k++) ws+=wsLvl(bid,k);
-  let f=Math.max(.4,1-.03*ws);if(typeof staffEngFire==='function') f*=staffEngFire(bid);return f;}
+  let f=Math.max(.4,1-.03*ws);if(typeof staffEngFire==='function') f*=staffEngFire(bid);
+  if(typeof fmSafe==='function'){const s=fmSafe(bid); if(s>0&&s<1&&isFinite(s)) f*=s;}   // v2.63: a Safety foreman cuts the odds and the repair, and never zeroes them
+  return f>0?f:0.4;}
 function mishRepairCost(bid){const b=mishState().broke[bid];if(!b) return 0;return Math.max(25*cs(),20*mishInc()*Math.max(.15,b.left/b.dur)*(b.slow?.5:1));}
 function mishGoods(){return RES.filter(r=>r.id!=='logs'&&canSell(r.id)&&S.res[r.id]>1&&price(r.id)>0).map(r=>[r.id,S.res[r.id]*price(r.id)]);}
 /* weight of each setback right now: season / weather / night shift the odds */
@@ -80,7 +82,9 @@ function mishApply(id){
   else if(id==='breakdown'){const b=mishPickBld();
     const dur=Math.round(R_(60,100)*Math.max(.5,mishBldMult(b.id)));mishState().broke[b.id]={left:dur,dur};at=b.id;
     txt=`The ${b.name} broke down: repairs take ${fmtTime(dur)}. Pay to repair it now, or wait.`;}
-  else if(id==='lightning'){const C=MAIN_BLD.filter(b=>FIRE_RISK[b.id]&&S.buildings[b.id].lvl&&!onFire(b.id));const b=C[Math.floor(Math.random()*C.length)];
+  else if(id==='lightning'){const C=MAIN_BLD.filter(b=>FIRE_RISK[b.id]&&S.buildings[b.id].lvl&&!onFire(b.id));
+    let t=0;const W=C.map(b=>{const s=typeof fmSafe==='function'?fmSafe(b.id):1;const q=(s>0&&isFinite(s))?s:1;t+=q;return q;});
+    let r=t>0?Math.random()*t:0,b=C.length?C[C.length-1]:null;for(let i=0;i<C.length;i++){if(r<W[i]){b=C[i];break;}r-=W[i];}
     if(!b||!startFire(b.id)) return false;at=b.id;txt=`Lightning hit the ${b.name} and set it on fire! Tap the flames${stationLvl()?' (the fire brigade is coming)':''}.`;}
   else if(id==='audit'){let n=Math.min(S.coins*.02,90*inc);const back=n*insCut();n-=back;S.coins-=n;v=n;at='coins';
     txt=`The tax office found a missing receipt: fine 🪙${fmt(n)}${back>0?` (insurance covered 🪙${fmt(back)})`:''}.`;}

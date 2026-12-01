@@ -152,7 +152,7 @@ window.TT={get S(){return S;},set S(v){S=v;},GFX,gfxSet,gfxLow,gfxMode,simulate,
   staffTrainCost,staffTrainTime,staffTrainGain,staffTrainAllPlan,staffTrainAll,staffTrainAllSheet,staffEco,staffIncRef,STAFF_FX,STAFF_R0,
   staffWageOf,staffHireCostOf,staffWageTotal,staffOutputRate,staffMillSpd,staffEngIn,staffForkBonus,staffChopBonus,staffHaulBonus,staffSlots,staffCanAssign,staffAtBuilding,staffHiredCount,staffTick,
   staffCap,staffCapNow,staffCapCount,staffCapRoom,staffCapsAll,staffOverCap,staffLetGo,staffAssignSheet,staffPickForBld,staffPickClose,STAFF_CAPS,staffColumn,
-  FM_SKILL,FM_LO,FM_HI,FM_CAP,FM_BASE,FM_SEC,FM,fmOpen,fmEligible,fmPhase,fmOf,fmCount,fmPct,fmAura,fmPhaseBuilt,fmCost,fmPromote,fmDemote,fmSpots,fmBalance,fmNorm,fmFlowLine,fmTagsDraw,
+  FM_SKILL,FM_LO,FM_HI,FM_CAP,FM_BASE,FM_SEC,FM_FOCUS_BASE,FM_FOCUS_SEC,PM_SKILL,PM_SPD,PM_BASE,PM_SEC,FM,fmOpen,fmEligible,fmPhase,fmFocus,fmOf,fmCount,fmOffSpeed,fmPct,fmAura,fmIn,fmSafe,fmPhaseBuilt,fmCost,fmFocusFree,fmFocusCost,fmFocusLabel,fmEffectText,fmPromote,fmDemote,fmSetFocus,pmIs,pmOf,pmGate,pmEligible,pmAura,pmCost,pmPromote,pmDemote,fmSpots,pmSpots,fmBalance,fmNorm,fmFlowLine,fmTagsDraw,
   get staffTabCur(){return staffTab;},set staffTabCur(v){staffTab=v;},
   // v2.15 staff in the world
   SW,SW_ROLE,SW_CAP,swLook,swHit,swOpenCard,swFind,swStatus,swSync,staffOnBreak,staffBreakRate,STAFF_BREAK_AT,STAFF_BREAK_REFILL,

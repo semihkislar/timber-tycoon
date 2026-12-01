@@ -24,13 +24,15 @@ const SW_LOOKS=new Map();
 /* the in-world look: the worker's own face/hair (v2.14 look) + role-coloured hard hat, hi-vis vest and work clothes */
 function swLook(w){
   const L=w.look||STAFF_LOOKS[0], C=SW_ROLE[w.role]||SW_ROLE.mill;
-  // v2.59: a phase foreman wears a yellow hard hat. Low graphics keeps the ordinary role colours, so it draws nothing extra.
-  const boss=!!(w.fm===1||w.fm===2||w.fm===3)&&!(typeof gfxLow==='function'&&gfxLow());
-  const key=w.role+'|'+(L.f?1:0)+'|'+(L.skin|0)+'|'+(L.hair|0)+'|'+(L.style||'short')+'|'+(L.beard|0)+'|'+(L.glasses?1:0)+'|'+(boss?1:0);
+  // v2.59: a phase foreman wears a yellow hard hat. v2.63: the Plant Manager wears a white one. Low graphics keeps the ordinary role colours.
+  const low=typeof gfxLow==='function'&&gfxLow();
+  const boss=!!(w.fm===1||w.fm===2||w.fm===3)&&!low;
+  const plant=!!w.pm&&!boss&&!low;
+  const key=w.role+'|'+(L.f?1:0)+'|'+(L.skin|0)+'|'+(L.hair|0)+'|'+(L.style||'short')+'|'+(L.beard|0)+'|'+(L.glasses?1:0)+'|'+(boss?1:0)+'|'+(plant?1:0);
   let o=SW_LOOKS.get(key); if(o) return o;
   const hair=HAIRS[L.hair|0]||HAIRS[0];
   o={female:!!L.f,skin:SKINS[L.skin|0]||SKINS[0],hair,style:L.style==='crew'?'crew':(L.style||'short'),beard:L.beard===1?hair:null,mus:L.beard===2?hair:null,
-    hat:'hard',hatc:boss?'#f2d21a':C.hat,shirt:boss?'#3a2418':C.shirt,plaid:C.plaid||null,vest:boss?'#f7e27a':C.vest,pants:C.pants,boots:'#1a1a1e',glasses:!!L.glasses};
+    hat:'hard',hatc:boss?'#f2d21a':plant?'#ffffff':C.hat,shirt:boss?'#3a2418':plant?'#1e3348':C.shirt,plaid:C.plaid||null,vest:boss?'#f7e27a':plant?'#f4f7fb':C.vest,pants:plant?'#2a3344':C.pants,boots:'#1a1a1e',glasses:!!L.glasses};
   SW_LOOKS.set(key,o); return o;
 }
 function swFatigueOn(w){return !(S.prefs&&S.prefs.fatigue===false)&&!(w.traits||[]).includes('steady');}
@@ -62,6 +64,12 @@ function swNextJob(a,w){
     if(pts.length){a.leg=(a.leg||0)+1; const p=pts[a.leg%pts.length];
       return {to:p,pose:a.leg%3===0?'point':a.leg%3===1?'clip':'stand',tm:2.6};}
   }
+  // v2.63: the Plant Manager walks the central lane and the ground by the contract office.
+  if(w.pm&&!(w.fm===1||w.fm===2||w.fm===3)&&typeof pmSpots==='function'){
+    const pts=pmSpots();
+    if(pts.length){a.leg=(a.leg||0)+1; const p=pts[a.leg%pts.length];
+      return {to:p,pose:a.leg%2?'point':'clip',tm:2.8};}
+  }
   switch(w.role){
     case 'lumberjack':{const t=swPickTree(a);if(!t){const lg=LANDINGS[a.zone];return {to:swNear([lg.i+.6,lg.j+.6],.8),pose:'look',tm:3};}
       a.tree=t;a.side=Math.random()<.5?'R':'L';return {to:workSpot(t,a.side),pose:'chop',tm:4+Math.random()*3,face:a.side==='R'?-1:1};}
@@ -81,13 +89,13 @@ function swNextJob(a,w){
 }
 function swSeat(a){const n=SW_SEATS.length, s=SW_SEATS[a.seat%n], ring=Math.floor(a.seat/n)*.55; return [CAMP.i+s[0]*(1+ring*.5),CAMP.j+s[1]*(1+ring*.5)];}
 function swHome(a,w){
-  if(w.fm===1||w.fm===2||w.fm===3){const j=swNextJob(a,w);a.job=null;return j.to;}   // v2.59: start on their column, not at the old job
+  if(w.fm===1||w.fm===2||w.fm===3||w.pm){const j=swNextJob(a,w);a.job=null;return j.to;}   // v2.59 / v2.63: start on the column or the lane, not at the old job
   if(w.role==='lumberjack'){const lg=LANDINGS[a.zone];return [lg.i+.5,lg.j+.5];}const j=swNextJob(a,w);a.job=null;return j.to;}
 
 /* ---------- sync + simulation ---------- */
 function swSync(){
   const team=staffState().team;
-  const sig=team.map(w=>w.id+':'+w.role+':'+(w.assign||'')+':'+(w.founding?1:0)+':'+(w.fm||0)).join(',');
+  const sig=team.map(w=>w.id+':'+w.role+':'+(w.assign||'')+':'+(w.founding?1:0)+':'+(w.fm||0)+':'+(w.pm?1:0)).join(',');
   if(sig===SW.sig&&SW.teamRef===team) return;
   SW.sig=sig; SW.teamRef=team;
   const old=SW.map, list=[], map=new Map(), per={};
@@ -95,8 +103,8 @@ function swSync(){
     if(w.founding) continue;   // founding foremen are drawn as the building's manager
     const k=per[w.role]=(per[w.role]===undefined?0:per[w.role]+1);
     let a=old.get(w.id);
-    if(!a||a.role!==w.role||a.assign!==w.assign||(a.fm||0)!==(w.fm||0)){
-      a={wid:w.id,role:w.role,assign:w.assign,fm:w.fm||0,k,zone:k%2?'L':'T',i:0,j:0,st:'go',tm:0,ph:Math.random()*6,wt:Math.random(),fx:1,back:false,pose:'stand',
+    if(!a||a.role!==w.role||a.assign!==w.assign||(a.fm||0)!==(w.fm||0)||(a.pm?1:0)!==(w.pm?1:0)){
+      a={wid:w.id,role:w.role,assign:w.assign,fm:w.fm||0,pm:w.pm?1:0,k,zone:k%2?'L':'T',i:0,j:0,st:'go',tm:0,ph:Math.random()*6,wt:Math.random(),fx:1,back:false,pose:'stand',
         alpha:0,fade:1,rest:false,seat:-1,job:null,tree:null,nb:6+Math.random()*10,bub:null,vis:false};
       const h=swHome(a,w); a.i=h[0];a.j=h[1];a.ti=a.i;a.tj=a.j;
     }
@@ -138,7 +146,8 @@ function swStep(a,dt){
 }
 function swBubbleText(a){
   const w=a.w;
-  if(w&&(w.fm===1||w.fm===2||w.fm===3)&&typeof fmPct==='function'&&typeof TIER_S!=='undefined') return `🧢 +${Math.round(fmPct(w)*100)}%`;
+  if(w&&w.pm&&!(w.fm===1||w.fm===2||w.fm===3)) return '🎩 +3% lab';
+  if(w&&(w.fm===1||w.fm===2||w.fm===3)&&typeof fmEffectText==='function') return `🧢 ${fmEffectText(w)}`;
   const se=staffSkillEff(w); if(!(se>0)) return null; const R=STAFF_ROLES[w.role]; if(!R) return null;
   const v=x=>x>=9.5?Math.round(x):Math.round(x*10)/10;
   switch(w.role){
@@ -254,9 +263,11 @@ function swFind(wid){
 }
 /* status line on the Team card */
 function swStatus(w){
+  if(w.pm&&!(w.fm===1||w.fm===2||w.fm===3)) return '🎩 Plant Manager · walking the lane · +3% at the Research Lab';
   if((w.fm===1||w.fm===2||w.fm===3)&&typeof TIER_S!=='undefined'){
-    const pct=typeof fmPct==='function'?Math.round(fmPct(w)*1000)/10:0;
-    return `🧢 Running Phase ${TIER_S[w.fm]} · +${pct}% speed`;
+    const fx=typeof fmEffectText==='function'?fmEffectText(w):'';
+    const name=typeof fmFocusLabel==='function'?fmFocusLabel(typeof fmFocus==='function'?fmFocus(w):'speed'):'Speed';
+    return `🧢 Running Phase ${TIER_S[w.fm]} · ${name} · ${fx}`;
   }
   if(w.founding) return w.assign&&BMAP[w.assign]?`📋 Running the ${BMAP[w.assign].name}`:'📋 Foreman';
   const en=typeof w.energy==='number'?w.energy:100;

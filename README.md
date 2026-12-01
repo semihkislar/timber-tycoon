@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.62-6b8e23" alt="version 2.62">
+  <img src="https://img.shields.io/badge/version-2.63-6b8e23" alt="version 2.63">
   <img src="https://img.shields.io/badge/platform-browser%20%7C%20mobile%20%7C%20PWA-8b5a2b" alt="platform">
   <img src="https://img.shields.io/badge/no%20install-play%20in%20browser-2e7d32" alt="no install">
 </p>
 
 <p align="center">
-  <a href="https://semihkislar.github.io/timber-tycoon/"><img src="screenshots/highlights/desktop.png" alt="Timber Tycoon v2.62: the late-game factory" width="900"></a>
+  <a href="https://semihkislar.github.io/timber-tycoon/"><img src="screenshots/highlights/desktop.png" alt="Timber Tycoon v2.63: the late-game factory" width="900"></a>
 </p>
 
 No download or account needed. It runs in any modern browser, plays well on phones, and can be installed as an app
@@ -30,14 +30,15 @@ No download or account needed. It runs in any modern browser, plays well on phon
 
 ## ✨ Highlights
 
-### New in v2.62: Research specialist capstones
-At Tier V, each research branch offers two specialisations. Science can push the workshops or the lab. Forestry can cut for volume or keep a slower, better-paid stand. Milling, Craft and Trade each choose bulk or a higher price. The first pick of a branch is free, it lasts for this run, and a Replant clears it so you choose again. Logs are still not for sale.
+### New in v2.63: A focus for each foreman, and a Plant Manager
+A phase foreman still speeds that column, from +5% at skill 5 to +10% at skill 10. On the Team card you can switch them to Thrift (the column uses less input, and output stays put) or Safety (fewer fires and shorter breakdowns in that column). The first switch each run is free. Once all three phases have a foreman, a skill-10 worker can become Plant Manager and give the Research Lab +3% speed. The team, the foremen and the Plant Manager stay when you Replant. Logs are still not for sale.
 
-<img src="screenshots/highlights/research-capstones.png" alt="The Research sheet with a capstone choice" width="720">
+<img src="screenshots/history/v2.63/focus.png" alt="The Team card with a Thrift focus on the Phase 1 foreman" width="720">
 
 ### Recent releases
 | Version | Feature | What it does |
 |---|---|---|
+| **v2.62** | 🎓 **Research specialist capstones** | At Tier V, each branch offers two specialisations. The first pick of a branch is free, it lasts for this run, and a Replant clears it so you choose again. |
 | **v2.61** | 💰 **Prices that survive a Replant** | A storm, an empty Log Yard, a shipping truck, a vessel hold and the village's house-kit counts follow forest value. On a first run they are the old numbers. |
 | **v2.60** | 📍 **Find the village** | Town is on the location list from the first minute. The Market line opens it too. An empty lot shows foundations and a kit sign, and a stage-up toast has a Look button that does not move the camera on its own. |
 | **v2.59** | 👷 **A foreman for each phase** | A worker at skill 5 can run a phase. The column works 5% faster, and 10% at skill 10, on top of managers, workstations and research. |
@@ -79,7 +80,7 @@ At Tier V, each research branch offers two specialisations. Science can push the
   💎 Master craft) from Lv 50.
 - 🔬 **Research 2.0.** A 67-node tree in 5 branches and 5 tiers, fuelled by paper in the Research Lab. Repeatable nodes keep the
   late game going. At Tier V, each branch picks one capstone for the run.
-- 👷 **Staff and managers.** Hire, train and assign staff with roles and wages. A trained worker can become the foreman of a phase. Named managers bring skills, and your staff
+- 👷 **Staff and managers.** Hire, train and assign staff with roles and wages. A trained worker can become the foreman of a phase, with a Speed, Thrift or Safety focus, and a Plant Manager can speed the Research Lab. Named managers bring skills, and your staff
   walk and work in the world.
 - 🌱 **Replant (prestige).** Restart the forest for Forest Legacy, then spend it in the Seed Shop and chase run goals. Costs
   scale with forest value, so every run stays meaningful.
