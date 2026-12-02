@@ -159,7 +159,9 @@ with sync_playwright() as p:
     ok(pg.evaluate("TT.curSheet")!='bld','fire tap does not open the building sheet')
     pg.evaluate("TT.S.fires.kiln.t=TT.S.fires.kiln.eta-6"); pg.wait_for_timeout(3500)
     ok(pg.evaluate("!!TT.scene.ftruck&&TT.scene.ftruck.li>=0"),'fire truck leaves the station')
-    pg.wait_for_timeout(4000)
+    for _ in range(14):   # v2.64: the Kiln row is further from the station, so the drive is a little longer
+        pg.wait_for_timeout(500)
+        if pg.evaluate("!!TT.scene.ftruck&&TT.scene.ftruck.crew"): break
     ok(pg.evaluate("!!TT.scene.ftruck&&TT.scene.ftruck.crew"),'firefighter crew out of the truck, spraying')
     pg.evaluate("TT.openSheet('staff')"); pg.wait_for_timeout(400)
     # v2.14+: managers became founding foremen inside the staff team; only hireable ones (available buildings) are hired

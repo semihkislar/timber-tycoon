@@ -17,7 +17,7 @@ function moreShown(){const b=$('bbMore');return !!(b&&b.offsetParent);}
 const JUMPS=[
   {id:'forest',ic:'🌲',l:'Forest',pt:()=>P(-3,15,0),z:1.6},
   {id:'yard',ic:'🪵',l:'Log Yard',pt:()=>P(YARD.ci,YARD.cj,20),z:1.7},
-  {id:'factory',ic:'🏭',l:'Factory',pt:()=>P(15.5,15.5,20),z:1.15},
+  {id:'factory',ic:'🏭',l:'Factory',pt:()=>P(...lsP(15.5,15.5),20),z:1.15},   // v2.64: the rows moved apart
   {id:'p1',ic:'🪚',l:'Phase 1',pt:()=>P(...colMid('R'),20),z:1.2},
   {id:'p2',ic:'🔨',l:'Phase 2',pt:()=>P(...colMid('L'),20),z:1.2,lock:()=>!MAIN_BLD.some(b=>BTIER[b.id]===2&&S.buildings[b.id].lvl>0)},
   {id:'prem',ic:'💎',l:'Phase 3',pt:()=>P(PREM.ci,PREM.cj,20),z:1.05,lock:()=>!S.premium.lvl},   // v2.21.1: the Phase 3 row
@@ -27,7 +27,7 @@ const JUMPS=[
   {id:'build',ic:'🏗️',l:'Builders',pt:()=>P(BYZ.ci,BYZ.cj,22),z:1.7,lock:()=>!byVisible()},
   {id:'dock',ic:'🚚',l:'Dock',pt:()=>P(DOCK.ci,DOCK.cj,20),z:1.7},
   {id:'harbor',ic:'⚓',l:'Harbour',pt:()=>P(34.6,14.4,10),z:1.6,lock:()=>!(harborOpen()||harborAvail())},
-  {id:'town',ic:'🏘️',l:'Town',pt:()=>typeof townFocusPt==='function'?townFocusPt():P(38.35,33.6,12),z:1.9},   // v2.60: the south-gate lot is there from the first frame
+  {id:'town',ic:'🏘️',l:'Town',pt:()=>typeof townFocusPt==='function'?townFocusPt():P(48.35,43.6,12),z:1.9},   // v2.60: the south-gate lot is there from the first frame
 ];
 /* centre of a production column (all its lots, built or not) */
 function colMid(side){const L=Object.values(LOTS).filter(l=>l.side===side);if(!L.length) return [15.5,15.5];
@@ -50,7 +50,7 @@ function jumpTo(id){
     document.querySelectorAll('#jumpBar .jchip').forEach(b=>b.classList.toggle('on',b.dataset.j===id));
     scene.lastJump=id; return true;
   }
-  const [wx,wy]=j.pt(); const z=Math.min(c.maxZ,Math.max(c.minZ,c.fitZ*j.z*(scene.w<700?1:0.8)));
+  const [wx,wy]=j.pt(); const z=Math.min(c.maxZ,Math.max(c.minZ,(c.fitZ0||c.fitZ)*j.z*(scene.w<700?1:0.8)));   // v2.64: fitZ0 ignores the longer lane
   if(curSheet&&curSheet!=='bld') closeSheet();
   GI.touchedAt=camNow(); flyToWorld(wx,wy,z); haptic(6);
   document.querySelectorAll('#jumpBar .jchip').forEach(b=>b.classList.toggle('on',b.dataset.j===id));

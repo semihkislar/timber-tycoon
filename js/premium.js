@@ -86,6 +86,7 @@ function ordPlan(k,dur,frac,mult,minSec){
 // reward proportional to the goods' value: value × [lo … hi]; inside that band it follows ~incK of income over the timer
 function ordPay(amt,k,dur,lo,hi,incK){const val=amt*price(k);const m=Math.min(hi,Math.max(lo,ordInc()*dur*incK/Math.max(1e-12,val)));return Math.max(val*m,ORD_MIN_PAY*cs());}
 function ordSlots(){return 1+(BUILDINGS.some(b=>BTIER[b.id]===2&&S.buildings[b.id].lvl>0)?1:0)+(S.premium&&S.premium.lvl>0?1:0);}   // orders in progress at once
+function ordBusy(O){O=O||S.orders;return O&&O.acts?O.acts.filter(o=>o.ch===undefined).length:0;}   // v2.64: a project runs in its own slot
 function ordBoardMax(){return Math.min(3,1+ordSlots());}   // clients waiting on the board
 function ordGap(){return 45+Math.random()*30;}
 function ordValid(o){return !!(o&&typeof o==='object'&&RMAP[o.item]&&isFinite(o.amt)&&o.amt>0&&isFinite(o.reward));}
@@ -126,7 +127,7 @@ function makeOrder(forceItem){
 function offerOrder(forceItem){const O=ordNorm(); const o=makeOrder(forceItem); if(!o) return false; if(forceItem) O.offers.unshift(o); else O.offers.push(o); orderFx('offer'); return true;}
 function ordFind(list,id){return id===undefined||id===null?list[0]:list.find(x=>x.id===id);}
 function acceptOrder(id){const O=ordNorm(); const o=ordFind(O.offers,id); if(!o) return false;
-  if(O.acts.length>=ordSlots()){if(typeof toast==='function') toast(`📋 All <b>${ordSlots()}</b> order slots are busy. Finish one first.`,2600);return false;}
+  if(ordBusy(O)>=ordSlots()){if(typeof toast==='function') toast(`📋 All <b>${ordSlots()}</b> order slots are busy. Finish one first.`,2600);return false;}
   O.offers.splice(O.offers.indexOf(o),1); o.ends=S.time+o.dur; o.got=0; O.acts.push(o); sfx('buy'); orderFx('accept'); render(); return true;}
 function declineOrder(id){const O=ordNorm(); const o=ordFind(O.offers,id); if(!o) return false; O.offers.splice(O.offers.indexOf(o),1); O.next=Math.max(O.next,S.time+30); orderFx('decline'); render(); return true;}
 function deliverFromStock(id){const O=ordNorm(); const o=ordFind(O.acts,id); if(!o) return 0; const n=Math.min(S.res[o.item],o.amt-o.got); if(n<=0) return 0; S.res[o.item]-=n; o.got+=n; if(o.got>=o.amt-1e-6) completeOrder(false,o); render(); return n;}
@@ -160,7 +161,7 @@ function orderTick(dt,offline){
     if(!offline){toast(`${o.e} ${o.client}'s order ran out of time (${fmt(o.got)}/${fmt(o.amt)}). No penalty — another client will call soon.`,4500);orderFx('fail',o);}}
   if(typeof chainTick==='function') chainTick(dt,offline);   // v2.34 order chains
   if(offline){if(O.next<S.time) O.next=S.time+30;return;}
-  const room=O.offers.length<ordBoardMax()&&!(O.acts.length>=ordSlots()&&O.offers.length>=1);
+  const room=O.offers.length<ordBoardMax()&&!(ordBusy(O)>=ordSlots()&&O.offers.length>=1);
   if(room&&S.time>=O.next&&ordersOpen()){O.next=S.time+(offerOrder()?ordGap():30);}
 }
 function orderFx(kind,o){scene.orderEv={kind,t:0,o};if(kind==='offer'){sfx('event');const c=$('orderCard');if(c){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');}}}
@@ -351,7 +352,7 @@ function renderOrderCard(){
   const c=$('orderCard'); if(!c) return; const O=ordNorm(); const o=O.offer||O.active;
   $('ordDot').classList.toggle('hidden',!(O.offers.length||dailyAwaiting()||(O.chain&&O.chain.state==='offer')||(typeof scAttn==='function'&&scAttn())));
   if(!o){if(c.dataset.on){c.dataset.on='';c.className='hidden';} return;}
-  const mode=O.offer?'offer':'active', more=O.offers.length+O.acts.length-1, full=O.acts.length>=ordSlots();
+  const mode=O.offer?'offer':'active', more=O.offers.length+O.acts.length-1, full=ordBusy(O)>=ordSlots();
   const sig=mode+o.id+'|'+more+'|'+full+'|'+(o.ch!==undefined?o.chStep:'');
   if(sig!==ordCardSig){ordCardSig=sig;const pop=!c.dataset.on||c.dataset.oid!==String(o.id);c.dataset.on='1';c.dataset.oid=o.id;c.className=(mode==='offer'?'offer'+(pop?' pop':''):'active'+(o.ch!==undefined?' chain':''));
     const mb=more>0?`<span class="oc-more" title="More orders on the board">+${more}</span>`:'';
@@ -404,9 +405,9 @@ function updateOrders(){
       }
     } else {
       // Clients tab — v2.25: an order board (several clients wait, several orders run at once)
-      const slots=ordSlots(), full=O.acts.length>=slots;
-      h+=`<div class="ord-board"><span>📋 <b>${O.acts.length}/${slots}</b> in progress</span><span>☎️ <b>${O.offers.length}</b> waiting</span><small>${slots<3?(slots<2?'+1 slot with a Phase II line':'+1 slot with the Premium Area'):'3 of 3 slots unlocked'}</small></div>`;
-      if(typeof chainCardHtml==='function') h+=chainCardHtml(slots,full);   // v2.34: the project in hand (its running step lives on this card)
+      const slots=ordSlots(), full=ordBusy(O)>=slots;
+      h+=`<div class="ord-board"><span>📋 <b>${ordBusy(O)}/${slots}</b> in progress${O.chain&&O.chain.state==='run'?' · 🔗 1 project':''}</span><span>☎️ <b>${O.offers.length}</b> waiting</span><small>${slots<3?(slots<2?'+1 slot with a Phase II line':'+1 slot with the Premium Area'):'3 of 3 slots unlocked'}</small></div>`;
+      if(typeof chainCardHtml==='function') h+=chainCardHtml(slots,false);   // v2.34: the project in hand (its running step lives on this card)
       O.acts.filter(o=>o.ch===undefined).forEach((o,i)=>{const r=RMAP[o.item];
         h+=`<div class="ord-card act${o.premium?' prem':''}" data-oid="${o.id}"><div class="oc-h"><span class="oc-e big">${o.e}</span><div class="oc-t"><small>${o.premium?'💎 Premium order':'Client order'} · in progress</small><b>${o.client}</b></div></div>
           <div class="io" style="margin:8px 0"><div class="r">${svgIcon(r.svg,22)}<div>${fmt(o.amt)}<small>${r.name}</small></div></div><span class="arr">➜</span><div class="r">${svgIcon('coins',22)}<div>${fmt(o.reward)}<small>reward${bonusTxt(o)}</small></div></div></div>
@@ -424,7 +425,7 @@ function updateOrders(){
       if(!O.chain&&ordersOpen()&&typeof chainsOpen==='function') h+=`<div class="hint ch-hint" id="chNone"></div>`;
       if(O.hist.length) h+=`<div class="list" style="margin-top:7px">${O.hist.slice().reverse().map(x=>`<div class="hrow ${x.ok?'ok':'no'}"><span>${x.e}</span><span>${fmt(x.amt)} × ${resName(x.item)}<small>${x.client}${x.ch?` · 🔗 ${x.ch}`:''}</small></span><b>${x.ok?'+🪙'+fmt(x.reward):'missed'}</b></div>`).join('')}</div>`;
       h+=`<button class="btn wood big" id="opPrem" style="margin-top:10px">🏛️ Premium Factory Area${S.premium.lvl?` · Lv ${S.premium.lvl}`:''}</button>`;
-      h+=`<div class="legend">Clients call every minute or so and wait on the board (up to ${ordBoardMax()}). Run up to <b>${slots}</b> order${slots>1?'s':''} at once (more slots with Phase II goods and the Premium Area). Amounts follow what your lines make, and rewards are about 1.5–2.5× the goods' value. Accepted orders are priority contracts: they take the surplus plus at least 70% of the item's output until they're filled, or deliver straight from storage. 🔗 Client projects are chains of orders: each delivery unlocks the next, bigger one, and the last pays a chain bonus.</div>`;
+      h+=`<div class="legend">Clients call every minute or so and wait on the board (up to ${ordBoardMax()}). Run up to <b>${slots}</b> order${slots>1?'s':''} at once (more slots with Phase II goods and the Premium Area). A client project runs in its own slot. Amounts follow what your lines make, and rewards are about 1.5–2.5× the goods' value. Accepted orders are priority contracts: they take the surplus plus at least 70% of the item's output until they're filled, or deliver straight from storage. 🔗 Client projects are chains of orders: each delivery unlocks the next, bigger one, and the last pays a chain bonus.</div>`;
     }
     $('ordBody').innerHTML=h;
     document.querySelectorAll('#ordTabs button').forEach(b=>b.onclick=()=>{ordTab=b.dataset.t;ordSig='';updateOrders();});

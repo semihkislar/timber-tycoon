@@ -126,9 +126,9 @@ function hwPoly(o0,o1){const a=hwSeg(o0,-70,100),b=hwSeg(o1,100,-70);return [...
 function hwLine(ctx,o){const q=hwSeg(o,-70,100);ctx.moveTo(...P(q[0][0],q[0][1]));for(let k=1;k<q.length;k++) ctx.lineTo(...P(q[k][0],q[k][1]));}
 function drawHighway(ctx){
   // south gate: asphalt from the end of the factory lane to the highway
-  {const i1=hwI(SGATE_J,-.95);fillP(ctx,[P(31.6,SGATE_J-.7),P(i1,SGATE_J-.7),P(i1,SGATE_J+.7),P(31.6,SGATE_J+.7)],'#696d74');
-    ctx.strokeStyle='rgba(240,237,228,.85)';ctx.lineWidth=1.6;ctx.beginPath();for(const d of [-.62,.62]){const a=P(31.8,SGATE_J+d),b=P(i1,SGATE_J+d);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.beginPath();for(let j=SGATE_J-.55;j<SGATE_J+.6;j+=.4){const a=P(32.0,j),b=P(32.6,j);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();}
+  {const i1=hwI(SGATE_J,-.95);fillP(ctx,[P(SGATE_I,SGATE_J-.7),P(i1,SGATE_J-.7),P(i1,SGATE_J+.7),P(SGATE_I,SGATE_J+.7)],'#696d74');
+    ctx.strokeStyle='rgba(240,237,228,.85)';ctx.lineWidth=1.6;ctx.beginPath();for(const d of [-.62,.62]){const a=P(SGATE_I+.2,SGATE_J+d),b=P(i1,SGATE_J+d);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.beginPath();for(let j=SGATE_J-.55;j<SGATE_J+.6;j+=.4){const a=P(SGATE_I+.4,j),b=P(SGATE_I+1,j);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();}
   fillP(ctx,hwPoly(-1,1),'#62666d');
   ctx.strokeStyle='#f0ede4';ctx.lineWidth=2;ctx.beginPath();hwLine(ctx,-.9);hwLine(ctx,.9);ctx.stroke();
   ctx.save();ctx.strokeStyle='#f2c230';ctx.lineWidth=2.4;ctx.setLineDash([11,11]);ctx.beginPath();hwLine(ctx,0);ctx.stroke();ctx.restore();

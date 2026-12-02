@@ -68,7 +68,7 @@ with sync_playwright() as p:
     ok([x['id'] for x in col['L'] if x['id']!='panelpress'][-1]=='glulam',f"Glulam Plant at the bottom of Phase 2 (v2.33: then the Panel Press past the south gate) ({[x['id'] for x in col['L']]})")
     ok([x['id'] for x in col['P'] if x['id']!='decorstudio'][-1]=='framer',f"Timber-frame Houses at the bottom of Phase 3 (v2.33: then the Decor Studio) ({[x['id'] for x in col['P']]})")
     for s in 'RLP':
-        vs=[x['v'] for x in col[s]]; ok(max(vs)-min(vs)<.01,f"column {s} stays one straight line")
+        vs=[x['v'] for x in col[s]]; ok((max(vs)-min(vs)<.01) if s!='P' else len({round(v,2) for v in vs})==2,f"column {s} stays {'one straight line' if s!='P' else 'two straight lines (v2.64)'}")
     ok(abs(col['R'][-1]['u']-[x for x in col['L'] if x['id']=='glulam'][0]['u'])<.01,'Beam Saw sits straight across the lane from the Glulam Plant')
     ok(col['R'][-1]['u']>55.5,f"the new row lies in the south yard, below the old lane end (u {col['R'][-1]['u']})")
     bx=E(pg,BOXES)
@@ -112,7 +112,7 @@ with sync_playwright() as p:
                 if inside(q,B,.3): hit=k; break
             if hit: hits.append((n,hit,round(q[0],1),round(q[1],1))); break
     ok(not hits,f"{len(paths)} vehicle paths stay clear of every building ({hits[:6]})")
-    gate=[n for n,pts in paths if n.startswith('van+') and any(abs(q[1]-E(pg,'SGATE_J'))<.6 and 33<q[0]<39 for q in samples(pts))]
+    gate=[n for n,pts in paths if n.startswith('van+') and any(abs(q[1]-E(pg,'SGATE_J'))<.6 and E(pg,'SGATE_I')+1<q[0]<E(pg,'SGATE_I')+7 for q in samples(pts))]   # v2.64: the gate moved south with the rows
     ok(len(gate)>=4,f"market vans for the south yard use the south gate road ({gate})")
     r=E(pg,"""(()=>{const o=[];const chk=(n,pts,lo,hi)=>{for(const q of pts){if(q[1]<lo||q[1]>hi) continue;const d=hwOff(q[0],q[1]);if(Math.abs(d)>1.05) {o.push(n+':'+q[0].toFixed(1)+','+q[1].toFixed(1));return;}}};
       premTruckLegs().forEach((l,k)=>{if(k===0) chk('pin',l.pa.pts,PROAD_J+2,70);if(k===3) chk('pout',l.pa.pts,-20,PROAD_J-2.5);});

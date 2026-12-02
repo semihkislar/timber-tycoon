@@ -102,6 +102,7 @@ with sync_playwright() as p:
     ok(E(pg,'!!TT.PWZ.hit&&!!TT.PWZ.top'),'plant drawn (hit area + label anchor)')
     pt=E(pg,'TT.powerScreen()'); ok(0<pt[0]<1280 and 0<pt[1]<800,f'plant on screen in the fit view ({pt})')
     ok(E(pg,f'TT.hitTest({pt[0]},{pt[1]}).type')=='power','hit test finds the plant')
+    E(pg,"document.querySelectorAll('.toast').forEach(t=>t.remove())")   # v2.64: the wider fit view can put the plant under a trophy toast
     pg.mouse.click(pt[0],pt[1]); pg.wait_for_timeout(700)
     ok(E(pg,'TT.curSheet')=='power','click on the plant opens its sheet')
     txt=E(pg,'document.getElementById("powerBody").innerText')

@@ -34,7 +34,8 @@ const TOWN_STAGES=[
   {n:250000,name:'Timber Town',say:'A clock tower looks over the red roofs.'}
 ];
 const TOWN_BONUS=0.025;   // +2.5% per stage, +15% at Timber Town
-const TOWN_ROAD=37.90;    // street centre: east of the lane, west of the cottages
+const TOWN_D=10;          // v2.64: the village moved with the south gate (+10 in i and j). The numbers below are the v2.63 ones plus TOWN_D
+const TOWN_ROAD=37.90+TOWN_D;    // street centre: east of the lane, west of the cottages
 let townHide=false;
 let _twPcs=null, _twLooks=null;
 
@@ -113,7 +114,7 @@ function townStage(){
 }
 function townBest(){townStage();const t=S.town;return t&&isFinite(t.best)?t.best:0;}
 function townMade(){return townState().made;}
-function townMult(){return 1+Math.min(0.15,townStage()*TOWN_BONUS);}
+function townMult(){return 1+Math.min(0.15,townStage()*TOWN_BONUS)+(typeof vilMktBonus==='function'?vilMktBonus():0);}   // v2.64: + Market Hall
 function townPct(){return townStage()*TOWN_BONUS*100;}
 function townPctLabel(){const p=townPct();return (Math.round(p*10)%10)?p.toFixed(1):String(Math.round(p));}
 /* Phase 1–2 goods only. Logs fail canSell, so they never pick up the bonus. */
@@ -150,11 +151,11 @@ function townCredit(n,offline){
 }
 
 /* ---------- layout (fixed, grid-aligned, east of the lane and west of the highway) ---------- */
-function townRoadEnd(s){return [33.55,34.35,37.15,41.7,41.7,43.05,44.35][s]||33.55;}
+function townRoadEnd(s){return ([33.55,34.35,37.15,41.7,41.7,43.05,44.35][s]||33.55)+TOWN_D;}
 function townMakePieces(){
   const P=[];
   const add=o=>P.push(o);
-  for(let j=32.78;j<44.2;j+=0.68) add({kind:'path',st:0,i:TOWN_ROAD,j:j+.34,wi:.32,wj:.70});
+  for(let j=32.78;j<44.2;j+=0.68) add({kind:'path',st:0,i:TOWN_ROAD-TOWN_D,j:j+.34,wi:.32,wj:.70});
   for(let i=37.04;i<37.76;i+=.40) add({kind:'path',st:4,i:i+.20,j:34.48,wi:.42,wj:.22});
   add({kind:'stake',st:0,i:38.62,j:33.18,wi:.08,wj:.08});
   add({kind:'stake',st:0,i:39.18,j:33.18,wi:.08,wj:.08});
@@ -174,6 +175,7 @@ function townMakePieces(){
   add({kind:'stall',st:4,i:37.30,j:34.98,wi:.44,wj:.36,v:1});
   add({kind:'tree',st:5,i:37.28,j:42.15,wi:.34,wj:.34,v:0});
   add({kind:'church',st:6,i:38.95,j:43.58,wi:1.12,wj:1.02,chim:1});
+  for(const q of P){q.i+=TOWN_D;q.j+=TOWN_D;}   // v2.64
   return P;
 }
 function townPieces(){return _twPcs||(_twPcs=townMakePieces());}
@@ -198,11 +200,11 @@ function townLive(){
 function townAABB(p){return {k:p.kind,st:p.st,solid:p.kind!=='path',i0:p.i-p.wi/2,i1:p.i+p.wi/2,j0:p.j-p.wj/2,j1:p.j+p.wj/2};}
 function townFoot(){return townLive().map(townAABB);}
 /* The whole reserved verge, used so rocks and trees are not born under a later cottage. */
-function townPlot(i,j){return i>=36.15&&i<39.9&&j>=32.55&&j<44.55;}
+function townPlot(i,j){i-=TOWN_D;j-=TOWN_D;return i>=36.15&&i<39.9&&j>=32.55&&j<44.55;}
 function townBounds(pad){
   pad=pad||0; let i0=1e9,j0=1e9,i1=-1e9,j1=-1e9;
   for(const p of townLive()){const b=townAABB(p);i0=Math.min(i0,b.i0);i1=Math.max(i1,b.i1);j0=Math.min(j0,b.j0);j1=Math.max(j1,b.j1);}
-  if(!(i0<i1)){i0=37.6;i1=39.4;j0=32.8;j1=34.2;}
+  if(!(i0<i1)){i0=37.6+TOWN_D;i1=39.4+TOWN_D;j0=32.8+TOWN_D;j1=34.2+TOWN_D;}
   return {i0:i0-pad,j0:j0-pad*1.35,i1:i1+pad*.45,j1:j1+pad*.35};
 }
 function townHitPoly(){
@@ -210,7 +212,7 @@ function townHitPoly(){
   return [P(b.i0,b.j0,z),P(b.i1,b.j0,z),P(b.i1,b.j0,0),P(b.i1,b.j1,0),P(b.i0,b.j1,0),P(b.i0,b.j1,z)];
 }
 function townHit(wx,wy){const h=townHitPoly();return pip(h,wx,wy);}
-function townFocusPt(){const s=townStage();return P(38.35, s<2?33.6:s<4?36.4:s<6?38.8:40.2, 12);}
+function townFocusPt(){const s=townStage();return P(38.35+TOWN_D, (s<2?33.6:s<4?36.4:s<6?38.8:40.2)+TOWN_D, 12);}
 function focusTown(){
   if(typeof flyTo!=='function'&&typeof flyToWorld!=='function') return;
   const p=townFocusPt(), c=scene.cam;
@@ -487,14 +489,14 @@ function townLooks(){
 function townStops(s){
   const o=[];
   if(s>=4){
-    o.push({j:34.50,i:37.22,fx:-1});
-    o.push({j:35.30,i:37.72,fx:-1});
+    o.push({j:34.50+TOWN_D,i:37.22+TOWN_D,fx:-1});
+    o.push({j:35.30+TOWN_D,i:37.72+TOWN_D,fx:-1});
   }
   if(s>=2){
-    const js=[33.72,35.15,36.62,38.20,39.72,41.22,42.55];
+    const js=[33.72,35.15,36.62,38.20,39.72,41.22,42.55].map(j=>j+TOWN_D);
     const end=townRoadEnd(s);
     const door=js.filter(j=>j+.55<end);
-    if(door.length){const j=door[(s+1)%door.length]; o.push({j:j+.48,i:38.28,fx:1});}
+    if(door.length){const j=door[(s+1)%door.length]; o.push({j:j+.48,i:38.28+TOWN_D,fx:1});}
   }
   return o;
 }
@@ -504,7 +506,7 @@ function townExtraFolk(){return scene.w>=700 && !(typeof gfxLow==='function'&&gf
 function townFolk(){
   const s=townStage(); if(s<1||townHide) return [];
   const n=Math.min(townCap(), 1+(s>1?1:0)+(s>3?1:0)+(townExtraFolk()&&s>4?1:0)+(s>5?1:0));
-  const j0=33.15, j1=Math.min(townRoadEnd(s)-.35, 42.7), span=Math.max(.4,j1-j0);
+  const j0=33.15+TOWN_D, j1=Math.min(townRoadEnd(s)-.35, 42.7+TOWN_D), span=Math.max(.4,j1-j0);
   const looks=townLooks(), stops=townStops(s), out=[];
   const HOLD=1.65;
   for(let k=0;k<n;k++){
@@ -669,6 +671,7 @@ function townOverlay(ctx){
   if(sy<18||sy>scene.h-8) return;
   // v2.60: this name is how a phone at fit zoom still finds the village. Other info pills keep {lo:1}.
   const nr=townPill(ctx,sx,sy,'🏘️ '+TOWN_STAGES[s].name,{fs:11,bg:'rgba(90,48,22,.9)',fg:'#fff6e0',stroke:'#e7c48a',padX:12,padY:7});
+  {const n=typeof vilAttn==='function'?vilAttn():0;if(n&&nr&&nr[2]) townPill(ctx,nr[0]+nr[2]/2,nr[1]-16,`📜 ${n} request${n>1?'s':''}`,{fs:11,bg:'rgba(255,214,102,.96)',fg:'#5a3418',stroke:'#c99560',padX:10,padY:6});}   // v2.64
   if(s<1){
     const goal=townGoalText();
     if(goal){
@@ -697,7 +700,7 @@ function townSheetHtml(){
     <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
-    <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p></div>
+    <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p><div class="vil-box" id="vilBox"></div></div>
     <button class="btn wood" id="townLook" type="button">Look at the village</button>`;
 }
 function townUpdate(){
@@ -714,7 +717,8 @@ function townUpdate(){
   }
   if(typeof curSheet==='undefined'||curSheet!=='town') return;
   const el=$('townCard'); if(!el) return;
-  const h=townSheetHtml(); if(el._h!==h){el.innerHTML=h; el._h=h; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
+  const h=townSheetHtml(); if(el._h!==h){el.innerHTML=h; el._h=h; if(typeof vilSig!=='undefined') vilSig=''; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
+  if(typeof vilUpdate==='function') vilUpdate();   // v2.64 village requests and services
   const title=townStageName(); const ht=$('shTitle'); if(ht&&ht.textContent!==title) ht.textContent=title;
 }
 function townFlowLine(){
@@ -724,13 +728,13 @@ function townFlowLine(){
 
 /* Town Market vans: one extra cosmetic van per two stages, and those drive the village street. */
 function mktTownLegs(){
-  const G=typeof SGATE_J==='number'?SGATE_J:32, street=TOWN_ROAD, deep=Math.min(townRoadEnd(townStage())-.85, 41.5);
+  const G=typeof SGATE_J==='number'?SGATE_J:32, street=TOWN_ROAD, deep=Math.min(townRoadEnd(townStage())-.85, 41.5+TOWN_D);
   const hold=(v,dt)=>{v.load=Math.min(1,(v.load||0)+dt*.45); return v.load<1||v.wait<1.5;};
   // Highway, along the south-gate road, then straight down the village street (west of the cottages).
-  const mouth=[street, G+.22], toe=[street, 33.12];
+  const mouth=[street, G+.22], toe=[street, 33.12+TOWN_D];
   return [
-    {pa:crPath([[hwN(G+4),G+4],[hwN(G+.35),G+.35],[39.15,G+.18],mouth,toe,[street,deep]],6), vmax:3.0},
+    {pa:crPath([[hwN(G+4),G+4],[hwN(G+.35),G+.35],[39.15+TOWN_D,G+.18],mouth,toe,[street,deep]],6), vmax:3.0},
     {pa:densePath([[street,deep],[street+.001,deep]]), vmax:.4, hold},
-    {pa:crPath([[street,deep],toe,mouth,[39.15,G+.12],[hwS(G+.2),G+.2],[hwS(54),54]],6), vmax:3.3}
+    {pa:crPath([[street,deep],toe,mouth,[39.15+TOWN_D,G+.12],[hwS(G+.2),G+.2],[hwS(54+TOWN_D),54+TOWN_D]],6), vmax:3.3}
   ];
 }

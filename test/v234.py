@@ -38,8 +38,8 @@ SIMHOOK='''{gain:()=>pendingSeeds(),cur:()=>S.legacy||0,prestige:()=>doPrestige(
 SIMX='''(()=>{const R=window._R[window._R.length-1];return {done:(S.orders.chDone||0)-R.cd0,failed:(S.orders.chFailed||0)-R.cf0,started:R.started,cs:cs()};})()'''
 def sim(p,strong,runs=5):
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':1280,'height':800},service_workers='block'); ctx.add_init_script(HOLD+CLEAR)
-    pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.goto(URL,wait_until='domcontentloaded'); ready(pg)
-    pg.evaluate("(()=>{S.events=[];S.nextEvent=S.time+1e12;S.fires={};S.fireCool=1e12;window._strong=%d;"%strong+
+    pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.goto(URL,wait_until='domcontentloaded'); ready(pg)   # v2.64: the village is off, so the project sims keep their old random stream
+    pg.evaluate("(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;S.events=[];S.nextEvent=S.time+1e12;S.fires={};S.fireCool=1e12;window._strong=%d;"%strong+
       # every step as it unlocks, recorded right when it is sized (prices can move later, e.g. a VIP Rush ending)
       "const f=chStepOrder;window.chStepOrder=function(ch,i){const o=f(ch,i);const R=window._R&&window._R[window._R.length-1];if(R) R.s.push({j:i,live:1,it:o.item,amt:o.amt,rw:o.reward,val:o.amt*price(o.item),inc:ordInc(),cs:cs(),m:(RMAP[o.item].premium?1.25:1)*mgrOrders()*(M.orderPay||1)*CH_STEP[i]});return o;};})()")
     R=pg.evaluate(f"({open(os.path.join(HERE,'sim_v218.js')).read()})({{runs:{runs},maxMin:30,hook:{json.dumps(SIMHOOK)},extra:{json.dumps(SIMX)}}})")
@@ -68,8 +68,8 @@ with sync_playwright() as p:
     r=E(pg,"(()=>{const O=S.orders;O.chNext=S.time;tick(1,false);const ch=O.chain;return {open:chainsOpen(),st:ch&&ch.state,n:ch&&ch.steps.length,acts:O.acts.length,goods:ch&&ch.steps.map(s=>s.item),uniq:ch&&new Set(ch.steps.map(s=>s.item)).size,made:ch&&ch.steps.every(s=>prodRate(s.item)>0.02)};})()")
     ok(r['open'] and r['st']=='offer' and r['n']==3 and r['acts']==0,f"a mid-game factory gets a project offer on the board; it takes no slot until started ({r['goods']})")
     ok(r['uniq']==3 and r['made'],'… three different goods, all made by the factory now')
-    r=E(pg,"(()=>{const O=S.orders,ch=O.chain;for(let i=0;i<ordSlots();i++){offerOrder('planks');acceptOrder(O.offers[O.offers.length-1].id);}for(const o of O.acts) o.amt=1e30;const a=acceptChain();const st=ch.state;O.acts=[];return [a,st];})()")
-    ok(r==[False,'offer'],f'Start project is refused while every slot is busy ({r})')
+    r=E(pg,"(()=>{const O=S.orders,ch=O.chain;for(let i=0;i<ordSlots();i++){offerOrder('planks');acceptOrder(O.offers[O.offers.length-1].id);}for(const o of O.acts) o.amt=1e30;const a=acceptChain();const st=ch.state;const busy=ordBusy()===ordSlots();O.acts=[];ch.state='offer';ch.step=0;return [a,st,busy];})()")
+    ok(r==[True,'run',True],f'v2.64: a project starts in its own slot even while every client order slot is busy ({r})')
     r=E(pg,"""(()=>{const O=S.orders,ch=O.chain;const a=acceptChain();const o=O.acts.find(x=>x.ch===ch.id);const exp=niceNum(ordPay(o.amt,o.item,o.dur,1.5,2.5,.15)*(RMAP[o.item].premium?1.25:1)*mgrOrders()*(M.orderPay||1));
       return {a,st:ch.state,step:ch.step,acts:O.acts.length,item:o.item,chStep:o.chStep,chN:o.chN,rw:o.reward,exp,s0:ch.steps[0].item};})()""")
     ok(r['a'] and r['st']=='run' and r['acts']==1 and r['chStep']==0 and r['chN']==3 and r['item']==r['s0'],f'Start project puts step 1 on the board as a running order ({r})')

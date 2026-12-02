@@ -5,6 +5,8 @@ function w2s(x,y){const c=scene.cam;return [(x-c.x)*c.z+scene.w/2,(y-c.y)*c.z+sc
 function s2w(x,y){const c=scene.cam;return [c.x+(x-scene.w/2)/c.z,c.y+(y-scene.h/2)/c.z];}
 function barH(){return [$('topbar').offsetHeight||50,typeof railMode==='function'&&railMode()?0:($('bottombar').offsetHeight||70)];}
 function southYardBuilt(){const B=typeof S==='object'&&S&&S.buildings;return !!(B&&((B.beamsaw&&B.beamsaw.lvl)||(B.glulam&&B.glulam.lvl)));}
+/* v2.64: screen y of the lowest standing building plus room for its tag (the old fixed 1050 / 1190 frames, in the new layout) */
+function fitLowY(){let y=0;const B=typeof S==='object'&&S&&S.buildings;if(!B) return 0;for(const id in LOTS){const L=LOTS[id],st=B[id],b=BMAP[id];if(!st||!b||L.side==='T') continue;if(!st.lvl&&!(typeof bVisible==='function'&&!b.tech&&bVisible(b))) continue;   /* built, or a revealed lot waiting to be built */ if(L.prem&&!(S.premium&&S.premium.lvl>0)) continue;y=Math.max(y,(L.ci+L.cj)*HH+120);}return y;}
 function decorYardBuilt(){const B=typeof S==='object'&&S&&S.buildings;return !!(B&&((B.panelpress&&B.panelpress.lvl)||(B.decorstudio&&B.decorstudio.lvl)));}
 /* Right-hand action buttons, in screen pixels. Null while a sheet hides them. */
 function townChromeFab(){
@@ -24,7 +26,7 @@ function fitCamera(instant){
   const portrait=uw/uh<1;
   const hb=typeof harborOpen==='function'&&harborOpen();   // v2.5: frame the harbour once it is built
   const bx0=portrait?-300:-480, bx1=portrait?480:(hb?900:880), by0=portrait?-66:-62;
-  const base=Math.max(portrait?1080:(hb?935:840),southYardBuilt()?1050:0,decorYardBuilt()?1190:0);   /* v2.33: Panel Press / Decor Studio sit further south */   // v2.29: phones frame the Shipping dock too (wider and a little deeper, so it sits clear of the side buttons)   // v2.28: frame the south yard once a Beam Saw / Glulam Plant stands   // v2.27: the Builders' Yard moved up into the helper strip, so the bottom edge no longer grows with it
+  const base=Math.max(portrait?1080:(hb?935:840),fitLowY());   // v2.64: the frame grows with the lowest building that stands (rows are 7 tiles apart now)   /* v2.33: Panel Press / Decor Studio sit further south */   // v2.29: phones frame the Shipping dock too (wider and a little deeper, so it sits clear of the side buttons)   // v2.28: frame the south yard once a Beam Saw / Glulam Plant stands   // v2.27: the Builders' Yard moved up into the helper strip, so the bottom edge no longer grows with it
   // v2.60: once a cottage exists, leave air under it so it sits above the toolbar. Stage 0 is the old frame.
   let townBy=0;
   const span=typeof townFitSpan==='function'?townFitSpan():null;
@@ -44,6 +46,7 @@ function fitCamera(instant){
   const by1=Math.max(base, townBy);
   const z=Math.min(uw/(bx1-bx0),uh/(by1-by0));
   c.fitZ=z; c.minZ=z*.7; c.maxZ=Math.max(2.4,z*3.2);
+  {const b0=Math.max(portrait?1080:(hb?935:840),townBy);c.fitZ0=Math.max(z,Math.min(uw/(bx1-bx0),uh/(b0-by0)));}   // v2.64: the frame without the longer lane, so a jump keeps its v2.63 zoom
   c.tz=z; c.tx=(bx0+bx1)/2; c.ty=(by0+by1)/2-((tb+uh/2)-vh/2)/z;
   if(instant){c.x=c.tx;c.y=c.ty;c.z=c.tz;}
 }

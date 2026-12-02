@@ -15,7 +15,7 @@ function render(){
     const hc=e.parentNode,cl=ov?ov[1]:'',ti=ov?ov[2]:'Logs per second';if(hc._yf!==cl){hc._yf=cl;hc.classList.remove('yardfull','yardovf','part');if(cl) hc.classList.add(...cl.split(' '));}if(hc.title!==ti) hc.title=ti;}
   $('hSeeds').textContent=fmt(S.seeds)+(S.legacy?` · ×${legacyMult()<10?legacyMult().toFixed(2):fmt(legacyMult())}`:'');   // v2.18: spendable Seeds · Legacy bonus
   const L=$('sceneLabel'); if(!golden.cur){const tx=sceneLabelText(); if(L.textContent!==tx) L.textContent=tx;}
-  updateBuildingSheet(); updateCollectors(); updateMarket(); updateUpgrades(); updateTrees(); updateCompany(); updateAch(); renderEvents();
+  updateBuildingSheet(); updateCollectors(); if(typeof updateYard==='function') updateYard(); updateMarket(); updateUpgrades(); updateTrees(); updateCompany(); updateAch(); renderEvents();
   renderOrderCard(); if(typeof ntOrderCard==='function') ntOrderCard(); renderDailyChip(); updateOrders(); updatePrem(); updateWx(); updateScBadge(); updateStaff(); updateRnd(); updateForestUI(); updatePower(); if(typeof updateRisk==='function') updateRisk(); updateBuilders(); updateShip(); updateFlowLegend(); if(typeof updateBpChip==='function') updateBpChip(); if(typeof townUpdate==='function') townUpdate(); if(typeof obTick==='function') obTick();   // v2.38 first-steps guide · v2.55 town sheet
   if(curSheet==='set'){const t=$('sndToggle'); t.checked=!S.muted;}
   mobileRender();

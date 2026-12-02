@@ -6,7 +6,7 @@
      full, so some collectors idle) · 'idle' (no sink: collectors idle as before v2.40)
    - the HUD log chip, the Log Yard bar (Market), the Supply Flow line and arcs, the Advisor row / phone attention line, the
      Wood Chipper sheet's chute line, the Log Yard label in the scene and a calm "↪" float every few seconds. Read-only. */
-function ovfUsed(){return YOVF.chip+YOVF.pow;}
+function ovfUsed(){return YOVF.chip+YOVF.pow+(YOVF.sell||0);}
 function ovfState(){
   const u=ovfUsed(),full=yardFull(),th=Math.max(1e-6,.005*logRatePot());   // ignore the smoothed tail once the yard has room again
   if(u>th&&YOVF.in>th) return full?'part':'ovf';
@@ -17,12 +17,14 @@ function ovfFix(){
   const go=id=>()=>{openSheet('bld',id);if(typeof focusLot==='function') focusLot(id,true);if(typeof advPing==='function') advPing(id);};
   const gp=()=>{openSheet('power');if(typeof focusLot==='function') focusLot('power',true);};
   if(!ch.lvl&&bldUnlocked('chipper')) return {btn:'🔨 Chipper',label:'🔨 Build the Wood Chipper',short:'build the Wood Chipper: overflow logs become chips',open:go('chipper')};
+  if(typeof yardSellOn==='function'&&!yardSellOn()) return {btn:'🪙 Scrap',label:'🪙 Turn on scrap sale',short:'turn on the Log Yard scrap sale: overflow logs are sold cheaply',open:()=>{openSheet('crew');if(typeof focusLot==='function') focusLot('yard',true);}};   // v2.64
   if(ch.lvl&&!ovfChipOk()) return {btn:'🌀 Chipper',label:'🌀 Check the Wood Chipper',short:'the Wood Chipper is stopped: overflow logs need it running',open:go('chipper')};
   if(!pwOk&&typeof pwUnlocked==='function'&&pwUnlocked()) return {btn:'⚡ Power',label:'⚡ Build the Power Plant',short:'build the Power Plant: it burns overflow logs as fuel',open:gp};
   if(pwOk&&(S.power.on===false||pwLogMode()==='off')) return {btn:'⚡ Log fuel',label:'⚡ Allow log fuel',short:'the Power Plant has log fuel off: turn it on to burn overflow logs',open:gp};
   if(ch.lvl) return {btn:'⬆ Chipper',label:'⬆ Upgrade the Wood Chipper',short:'upgrade the Wood Chipper: a bigger chute takes more overflow',open:go('chipper')};
+  if(typeof yardSellOn==='function'&&yardSellOn()&&yardScrapCapS>0) return {btn:'⬆ Sawmill',label:'⬆ Upgrade Phase-1 mills',short:'the scrap buyer only takes half of what your mills use: upgrade the Sawmill or the Log Yard',open:go('sawmill')};   // v2.64
   return {btn:'⬆ Sawmill',label:'⬆ Upgrade Phase-1 mills',short:'upgrade the Sawmill: logs can\'t be sold',open:go('sawmill')};}
-function ovfSplitTxt(sep){const a=[];if(YOVF.chip>1e-6) a.push(`🌀 Chipper ${fr(YOVF.chip)}/s`);if(YOVF.pow>1e-6) a.push(`⚡ Power ${fr(YOVF.pow)}/s`);return a.join(sep||' · ');}
+function ovfSplitTxt(sep){const a=[];if(YOVF.chip>1e-6) a.push(`🌀 Chipper ${fr(YOVF.chip)}/s`);if(YOVF.pow>1e-6) a.push(`⚡ Power ${fr(YOVF.pow)}/s`);if(YOVF.sell>1e-6) a.push(`🪙 Scrap ${fr(YOVF.sell)}/s`);return a.join(sep||' · ');}
 /* HUD log chip: [text, class, title] */
 function ovfHud(){const st=ovfState();
   if(st==='ovf'||st==='part') return [`↪ ${fr(ovfUsed())}/s`,st==='part'?'yardovf part':'yardovf',`Log Yard full: overflow logs go on to ${ovfSplitTxt(' and ')}${st==='part'?`. ${fr(YOVF.w)}/s find no use, so some collectors idle`:'. Collectors keep working'}`];

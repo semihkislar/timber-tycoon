@@ -5,6 +5,29 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.64] — 2026-12-01
+
+**Room to play.** The Log Yard no longer fills in three minutes, a client project and a seasonal contract stop holding slots they don't need, the village by the south gate becomes a customer with its own requests and services, every building has a Flow tab, and the factory has room to breathe: the rows sit further apart and Phase 3 spreads over two columns. A save from v2.63 loads.
+
+### Added
+- **Log Yard levels** (`js/yard.js`). The Crew sheet has a Log Yard card: Lv 0–10, each level +5 min of the collectors' output (Lv 10 = 60 min). Prices are 2,000 × 4^L × forest value and at least 20 × 4^L seconds of income. Rebuilt each run.
+- **Scrap sale.** Logs that neither the Wood Chipper's chute nor the Power Plant take are sold as scrap at 30% of a log's price, so the collectors keep working. The buyer takes at most half of what the mills use, so hiring far more collectors than the mills can saw still idles them. A switch on the card turns it off (the v2.63 idle yard). Logs stay unsellable on the Market.
+- **Village requests** (`js/village.js`). Once the Sawmill runs and 500 × forest value is earned, villagers ask for a Phase 1–2 good the factory makes (1 at a time, +1 with a Phase II line, +1 from the Village stage). A request takes spare stock only, or delivers from storage, needs no order slot and runs 6 min. It pays 1.1–1.4× the goods' value (+10% per town stage) and goodwill 🤝. A 📜 pill over the village shows open requests.
+- **Village services.** Goodwill builds the Market Hall (+1% Town Market demand per level), the Woodcutters' Guild (collectors +4% per level) and the Post Office (order and village rewards +5% per level), Lv 0–5 each, on the Town sheet. Replant clears requests, goodwill and services; lifetime counters stay.
+- **📊 Flow tab** on the building sheet (`js/bflow.js`), for every built building. Inputs: wanted vs received per second, stock, and each supplier with its status and a button to its sheet (logs point at the Log Yard). Outputs: made per second and where it goes now: the next buildings and their use, client orders, projects, dailies, seasonal contracts and village requests that ask for it, and the Market with an auto-sell switch. Money: earnings per second, what the bottleneck costs, and the next level's cost, speed gain, extra earnings and payback time. A 📊 chip next to 🛠 Stations opens it; on a phone both chips are icon-only so the row fits.
+- `test/v264.py`, run by the pull-request check.
+
+### Changed
+- **A roomier factory** (`js/scene1.js`). The rows of Phases I and II stand 7 tiles apart (was 5), so the lane runs u 18 → 88 instead of 18 → 68. Layout numbers are still written in the v2.63 lane coordinate and moved with `lsU()`: inside a row (±3.5) a point keeps its offset, so buildings, racks and belts keep their shape, and the gap between two rows stretches from 3 to 7 tiles.
+- **Phase 3 in two staggered columns.** Four workshops stand by the aisle (u 22 · 43 · 64 · 85) and three behind them in the gaps (u 32.5 · 53.5 · 74.5), so a forklift reaches the back column straight through a gap. The row is as long as rows I and II; the dock and its access road moved to its end. The west logging zone and its landing moved 10 tiles out to make room.
+- **The roads follow.** The highway's diagonal runs on past the longer yard (south run at i 51), the south gate road moved to j 42, and the village moved with it (+10, +10). Dock forklifts cross in the Chipper–Kiln aisle. The camera world is larger (x −1180 … 1240, y −300 … 2020).
+- **The fit view grows with the factory.** A fresh run frames exactly as before; each built or revealed lot further down the lane widens the frame (`fitLowY`).
+- **The Log Yard holds 10 minutes** of the collectors' output (was 3), never less than 600 × forest value logs.
+- **A client project has its own slot.** Starting one no longer needs a free client order slot, and its running step does not count against them. The board shows client orders as n / slots and names the project beside them.
+- **A season can bring more than one contract.** A delivered seasonal contract brings the next buyer of the same season 60 s later while at least 4 min of the season remain.
+- The Supply Flow overflow line has its own box, so the Logistics button under it is not rebuilt every frame.
+- Older suites that compare the opening with an earlier release turn the village off for that comparison (the rest of the opening still matches). `v234` expects a project to start while every client slot is busy; `v240` checks the "no sink" cases with the scrap sale off; `v2201` waits for the bigger yard to fill. Layout suites expect two Phase 3 columns (`v227`, `v228`, `v2211`), the Chipper–Kiln dock aisle (`v227`), the moved south gate (`v228`), and leave the unrevealed Panel Press out of the phone fit (`v229`).
+
 ## [2.63] — 2026-12-01
 
 **A foreman can specialise, and a Plant Manager can run the lab.** Each phase foreman keeps the v2.59 speed aura unless you pick Thrift or Safety. Once all three phases have a foreman, one more skill-10 worker can become Plant Manager. A save from v2.62 still loads. A foreman with no focus loads as Speed and behaves the same. The first minutes of a run match v2.62. Logs stay raw material and are never sold.

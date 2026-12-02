@@ -92,8 +92,9 @@ with sync_playwright() as p:
         r=E(pg,"""(()=>{const s=w2s(...P(DOCK.ci,DOCK.cj,0)),lt=DOCK.top?w2s(DOCK.top[0],DOCK.top[1]):s,[tb,bb]=barH(),W=innerWidth,H=innerHeight;
           const fabs=[...document.querySelectorAll('.fab,#attnBtn,#jumpBtn')].map(e=>e.getBoundingClientRect()).filter(q=>q.width);
           const under=fabs.some(q=>lt[0]>q.left-4&&lt[0]<q.right+4&&lt[1]>q.top-4&&lt[1]<q.bottom+4);
-          const lots=BUILDINGS.filter(b=>!b.tech&&!b.premium&&!['beamsaw','glulam'].includes(b.id)).map(b=>{const L=LOTS[b.id],q=w2s(...P(L.ci,L.cj,0));return q[0]>0&&q[0]<W&&q[1]>tb&&q[1]<H-bb;});
+          const lots=BUILDINGS.filter(b=>!b.tech&&!b.premium&&!['beamsaw','glulam','panelpress'].includes(b.id)).map(b=>{const L=LOTS[b.id],q=w2s(...P(L.ci,L.cj,0));return q[0]>0&&q[0]<W&&q[1]>tb&&q[1]<H-bb;});
           return {dock:s.map(Math.round),label:lt.map(Math.round),inView:s[0]>10&&s[0]<W-10&&s[1]>tb&&s[1]<H-bb,under,lots:lots.every(x=>x)};})()""")
+        # v2.64: an unrevealed south-yard lot (Beam Saw, Glulam, Panel Press) joins the fit once it is revealed or built (fitLowY)
         ok(r['inView'] and not r['under'] and r['lots'],f'{tag}: fit view frames every lot and the Shipping dock, clear of the side buttons ({r})')
         # calm phone badges: icons, not pills
         E(pg,SC_B); E(pg,PILLSPY); E(pg,"TT.fitCamera(true);window._pl=[];for(let i=0;i<30;i++) stepScene(1/60);")

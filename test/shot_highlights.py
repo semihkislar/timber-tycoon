@@ -37,7 +37,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(800); pg.evaluate(CLEAN); pg.wait_for_timeout(300)
         pg.screenshot(path=highlight_path(f'{tag}.png'))
         if not dev:
-            pg.evaluate('''()=>{TT.setClock&&TT.setClock(10*60);S.wx.w="clear";S.wx.next=1e15;const c=scene.cam,p=P(38.5,39,0);c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=Math.min(c.maxZ,c.fitZ*3.3);}''')
+            pg.evaluate('''()=>{TT.setClock&&TT.setClock(10*60);S.wx.w="clear";S.wx.next=1e15;const c=scene.cam,p=townFocusPt();c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=Math.min(c.maxZ,(c.fitZ0||c.fitZ)*2.6);}''')
             pg.wait_for_timeout(700); pg.evaluate(CLEAN); pg.wait_for_timeout(300)
             pg.screenshot(path=highlight_path('town.png'))
         aim(pg,I,J,Z); pg.evaluate(CLEAN); pg.wait_for_timeout(200)

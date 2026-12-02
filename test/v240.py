@@ -66,7 +66,7 @@ with sync_playwright() as p:
         ctx.add_init_script((SEED if seed else '')+HOLD+init+CAPJS); pg=ctx.new_page()
         pg.on('pageerror',lambda e: errs.append(f'{tag}{e}')); pg.on('console',lambda m: errs.append(f'{tag}console: {m.text}') if m.type=='error' else None)
         pg.on('response',lambda r: missing.append(r.url) if r.status>=400 and 'favicon' not in r.url else None)
-        pg.goto(url,wait_until='domcontentloaded'); ready(pg); E(pg,QUIET); return ctx,pg
+        pg.goto(url,wait_until='domcontentloaded'); ready(pg); E(pg,"(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;})()"); E(pg,QUIET); return ctx,pg   # v2.64: village requests off; this suite measures the yard overflow
     # ---------------- version + rules ----------------
     ctx,pg=page()
     ok(ver(E(pg,'TT.VERSION'))>=(2,40),f"VERSION >= 2.40 ({E(pg,'TT.VERSION')})")
@@ -95,8 +95,8 @@ with sync_playwright() as p:
     # chip store full: no chute
     r=E(pg,f"(()=>{{for(const id of ['pellet','paper']) S.buildings[id].on=false;S.autosell.chips=false;M=computeMods();S.res.logs=logCap();({STEP})(80);const o=({STEP})(10);for(const id of ['pellet','paper']) S.buildings[id].on=true;S.autosell.chips=true;return [o.chip,S.res.chips,stockCaps().chips];}})()")
     ok(r[0]<1e-6 and r[2]*.98<=r[1]<=r[2]*1.0001,f"chip store full: the chute stops, nothing overflows the store ({r})")
-    # no sinks: exactly the old behaviour
-    r=E(pg,f"(()=>{{S.buildings.chipper.lvl=0;S.power.lvl=0;M=computeMods();S.res.logs=logCap();({STEP})(20);const o=({STEP})(20);const H=ovfHud(),f=ovfFix();return {{o,yr:yardRun(),st:ovfState(),hud:H,fix:f.label}};}})()")
+    # no sinks: exactly the old behaviour (v2.64: with the scrap sale off)
+    r=E(pg,f"(()=>{{S.yard.sell=false;S.buildings.chipper.lvl=0;S.power.lvl=0;M=computeMods();S.res.logs=logCap();({STEP})(20);const o=({STEP})(20);const H=ovfHud(),f=ovfFix();S.yard.sell=true;return {{o,yr:yardRun(),st:ovfState(),hud:H,fix:f.label}};}})()")
     ok(r['o']['chip']==0 and r['o']['pow']==0 and r['yr']<.95 and r['st']=='idle',f"no Chipper and no plant: overflow is lost and collectors idle as before (yard run {r['yr']:.2f})")
     ok(r['hud'][0]=='Yard full' and 'Build the Wood Chipper' in r['fix'],f"…the HUD says Yard full and the fix is to build the Wood Chipper ({r['hud'][0]}, {r['fix']})")
     r=E(pg,"(()=>{S.buildings.chipper.lvl=30;S.buildings.chipper.on=false;M=computeMods();const a=ovfFix().label;S.buildings.chipper.on=true;S.power.lvl=0;M=computeMods();return [a,ovfFix().label];})()")
@@ -237,8 +237,8 @@ with sync_playwright() as p:
         t=E(pg,"document.getElementById('powerBody').innerText")
         ok('Overflow logs' in t and 'overflow' in t,f'{tag}: Power Plant sheet lists the overflow logs it burns')
         E(pg,"closeSheet()")
-        # no sink: Yard full + advisor row with a fix that opens the Chipper
-        E(pg,"(()=>{S.buildings.chipper.lvl=0;S.power.lvl=0;M=computeMods();for(let k=0;k<40;k++){S.forest.m=1e9;tick(.5,false);}TT.rebuildAll&&TT.rebuildAll();TT.render();})()")
+        # no sink: Yard full + advisor row with a fix that opens the Chipper (v2.64: scrap sale off)
+        E(pg,"(()=>{S.yard.sell=false;S.buildings.chipper.lvl=0;S.power.lvl=0;M=computeMods();for(let k=0;k<40;k++){S.forest.m=1e9;tick(.5,false);}TT.rebuildAll&&TT.rebuildAll();TT.render();})()")
         ok(E(pg,"document.getElementById('hLogs').textContent")=='Yard full' and E(pg,"document.getElementById('hLogs').parentNode.classList.contains('yardfull')"),f'{tag}: with no sink the HUD still says Yard full')
         (pg.tap if touch else pg.click)('#flowBtn'); paint(pg)
         ok(E(pg,"!!document.querySelector('#flowLegend .adv-row.ovf')"),f'{tag}: Top bottlenecks lists the full Log Yard')

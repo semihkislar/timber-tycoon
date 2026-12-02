@@ -18,7 +18,10 @@
    the season. It runs in its own slot (no client order slot) and takes ≥ SC_SHARE of each line's output (before the power
    plant takes its fuel) plus the surplus, or delivers from storage. Missing it costs nothing. Unlock: a Phase II line
    running and SC_UNLOCK × forest value earned this run (so the first minutes of a run play exactly as before). Replant ends the contract in hand; trophies, counters
-   and "this season is done" stay. */
+   and "this season is done" stay.
+   v2.64: a delivered contract no longer ends the season. SC_AGAIN s later the next buyer of the same season calls, sized
+   on the time that is left, as long as at least SC_MIN_LEFT + 60 s of the season remain. `s.again` holds that moment. */
+const SC_AGAIN=60;   // v2.64: a delivered contract brings the next buyer this many seconds later, while the season has time left
 const SC_LINES=2, SC_WIN=480, SC_FRAC=.25, SC_MULT=2, SC_INC_K=.1, SC_PAY=1.2, SC_SHARE=.5, SC_UNLOCK=5e4, SC_MIN_LEFT=180, SC_LEAD=8, SC_MIN_SEC=1;
 const SC_THEMES={
   spring:{n:'Spring Building Season',c:'Nordic Housing Fair',e:'🏡',g:['houses','glulam','beams','panels','planks'],tr:'Spring Builder',
@@ -43,7 +46,7 @@ function scNorm(s){
   if(!s.won||typeof s.won!=='object'||Array.isArray(s.won)) s.won=f.won;
   for(const k of SC_IDS) s.won[k]=Math.max(0,Math.floor(+s.won[k]||0));
   for(const k of ['total','failed','earned']) if(!(isFinite(s[k])&&s[k]>=0)) s[k]=0;
-  if(!Number.isFinite(s.key)) s.key=-1; if(!Number.isFinite(s.next)) s.next=0;
+  if(!Number.isFinite(s.key)) s.key=-1; if(!Number.isFinite(s.next)) s.next=0; if(!Number.isFinite(s.again)) s.again=0; if(!Number.isFinite(s.round)) s.round=0;
   if(!Array.isArray(s.hist)) s.hist=[]; s.hist=s.hist.filter(h=>h&&typeof h==='object').slice(-6);
   if(!['wait','offer','run','done','missed','skip'].includes(s.st)) s.st='wait';
   const c=s.c, good=c&&typeof c==='object'&&SC_THEMES[c.sid]&&Array.isArray(c.lines)&&c.lines.length>=1&&c.lines.length<=3
@@ -118,7 +121,7 @@ function scComplete(offline){
   if(c.seed){S.seeds+=1;extra=' +1 🌱 Seed';}
   s.won[c.sid]=(s.won[c.sid]||0)+1; s.total++; s.earned+=c.reward;
   s.hist=s.hist.concat([{sid:c.sid,e:c.e,n:c.n,lines:c.lines.map(l=>({item:l.item,amt:l.amt})),reward:c.reward,ok:true}]).slice(-6);
-  s.c=null; s.st='done'; scSig=''; M=computeMods();
+  s.c=null; s.st='done'; s.again=S.time+SC_AGAIN; s.round=(s.round||0)+1; scSig=''; M=computeMods();
   if(!offline){toast(`${c.e} <b>${c.n}</b> delivered to ${c.client}! +🪙${fmt(c.reward)}${extra}`,5200,'ms-toast');if(typeof confettiBurst==='function') confettiBurst();sfx('unlock');
     if(typeof spawnCourierVan==='function') try{spawnCourierVan({item:c.lines[0].item,logo:'EXPORT'});}catch(e){}
     if(typeof checkAch==='function') checkAch(); if(typeof renderEvents==='function') renderEvents(true);}
@@ -131,13 +134,15 @@ function scTick(dt,offline){
   const s=scState(), key=scKey();
   if(s.key!==key){   // a new season: the running contract ends, a new one is drawn shortly
     if(s.st==='run') scFail(offline);
-    s.key=key; s.st='wait'; s.c=null; s.next=S.time+SC_LEAD; scSig='';}
+    s.key=key; s.st='wait'; s.c=null; s.next=S.time+SC_LEAD; s.again=0; s.round=0; scSig='';}
+  if(s.st==='done'&&s.again>0&&S.time>=s.again&&scAgainOk()){s.st='wait'; s.next=S.time; s.again=0; scSig='';}
   if(s.st==='offer'){if(scLeft()<SC_MIN_LEFT){s.c=null;s.st='missed';scSig='';return;} if((S.time%10)<dt) scResize(); return;}
   if(s.st!=='wait'||offline) return;
   if(S.time<s.next||scLeft()<SC_MIN_LEFT+60||!scOpen()) return;
   if(!scOffer()) s.next=S.time+20;
 }
-function scKeep(){const s=scState();return {key:s.key,st:s.st==='offer'||s.st==='run'?'wait':s.st,c:null,won:Object.assign({},s.won),total:s.total,failed:s.failed,earned:s.earned,hist:s.hist.slice(-6),next:0};}
+function scAgainOk(){return scLeft()>=SC_MIN_LEFT+60;}
+function scKeep(){const s=scState();return {key:s.key,st:s.st==='offer'||s.st==='run'?'wait':s.st,c:null,won:Object.assign({},s.won),total:s.total,failed:s.failed,earned:s.earned,hist:s.hist.slice(-6),next:0,again:s.st==='done'?s.again:0,round:s.round};}
 function scYear(){const s=S.seas;if(!s||!s.won) return 0;return SC_IDS.filter(k=>s.won[k]>0).length;}
 function scWon(k){return (S.seas&&S.seas.won&&S.seas.won[k])||0;}
 function scAttn(){const s=S.seas;return !!(s&&s.st==='offer');}
@@ -145,14 +150,14 @@ function openSeason(){openSheet('ord');ordTab='season';ordSig='';updateOrders();
 
 /* ---------- UI: the Season tab of the Orders sheet ---------- */
 let scSig='';
-function scSigOf(){const s=S.seas;if(!s) return '-';const c=s.c;return s.key+':'+s.st+':'+s.total+':'+scOpen()+':'+(c?c.id+':'+c.lines.map(l=>l.amt).join(',')+':'+c.reward:'');}
+function scSigOf(){const s=S.seas;if(!s) return '-';const c=s.c;return s.key+':'+s.st+':'+s.total+':'+scOpen()+':'+(s.st==='done'&&s.again>0?Math.ceil((s.again-S.time)/5)+':':'')+(c?c.id+':'+c.lines.map(l=>l.amt).join(',')+':'+c.reward:'');}
 function scPaneHtml(){
   const s=scState(), se=season(), th=SC_THEMES[se.id], c=s.c, nx=SEASONS[(seasonIdx()+1)%4], open=scOpen();
   let h=`<div class="sc-hero sc-${se.id}"><div class="dh-ic">${se.e}</div><div style="flex:1;min-width:0"><div class="dh-t">${th.n}</div>
     <div class="legend" style="margin:2px 0 0">${th.d}</div></div></div>
     <div class="bstatus"><div class="bar"><i id="scSeasonBar"></i></div><span class="chip off" id="scLeftChip"></span></div>`;
   if(!open){
-    h+=`<div class="hint" id="scLock">🔓 Seasonal export contracts open once a <b>Phase II</b> line is running and you have earned 🪙${fmt(SC_UNLOCK*cs())} this run. One themed contract per season, with a trophy for each season.</div>`;
+    h+=`<div class="hint" id="scLock">🔓 Seasonal export contracts open once a <b>Phase II</b> line is running and you have earned 🪙${fmt(SC_UNLOCK*cs())} this run. A themed contract each season (another one after each delivery while the season lasts), with a trophy for each season.</div>`;
   } else if(c){
     const run=s.st==='run';
     h+=`<div class="ord-card sc-card${run?' run':''}" id="scCard" data-scid="${c.id}"><div class="oc-h"><span class="oc-e big">${c.e}</span><div class="oc-t"><small>${se.e} ${run?'Seasonal contract · in progress':'Seasonal export contract · offer'}</small><b>${c.client}</b></div></div>
@@ -161,7 +166,7 @@ function scPaneHtml(){
       <div class="legend" id="scTx"></div>
       <div class="brow">${run?`<button class="btn wood" id="scDel" style="flex:1"></button>`:`<button class="btn red" id="scNo">Skip</button><button class="btn gold" id="scYes" style="flex:1">${se.e} Sign the contract</button>`}</div></div>`;
   } else {
-    const t=s.st==='done'?`✅ This season's contract is delivered. ${nx.e} <b>${nx.n}</b> brings the next one.`
+    const t=s.st==='done'?(s.again>0&&scLeft()-Math.max(0,s.again-S.time)>=SC_MIN_LEFT+60?`✅ Delivered! Another ${th.c} buyer calls in <b>${fmtTime(Math.max(0,s.again-S.time))}</b>.`:`✅ This season's contract is delivered. ${nx.e} <b>${nx.n}</b> brings the next one.`)
       :s.st==='skip'?`⏭ Skipped this season. ${nx.e} <b>${nx.n}</b> brings the next contract.`
       :s.st==='missed'?`⌛ This season's offer has passed. ${nx.e} <b>${nx.n}</b> brings the next contract.`
       :`☎️ ${th.c} is drawing up this season's contract for ${th.g.filter(k=>RMAP[k]).slice(0,3).map(resName).join(', ')}…`;
@@ -171,7 +176,7 @@ function scPaneHtml(){
   h+=`<h4>🗓️ Seasons</h4><div class="sc-year">${SC_IDS.map((k,i)=>{const w=scWon(k),x=SEASONS[i];return `<div class="${w?'on':''}${k===se.id?' cur':''}"><i>${x.e}</i><small>${SC_THEMES[k].tr}</small><b>${w?'✔ ×'+w:'—'}</b></div>`;}).join('')}</div>`;
   h+=`<div class="kv"><div>Delivered</div><div>${s.total}</div><div>Missed</div><div>${s.failed}</div><div>Earned</div><div>🪙${fmt(s.earned)}</div></div>`;
   if(s.hist.length) h+=`<div class="list" style="margin-top:7px">${s.hist.slice().reverse().map(x=>`<div class="hrow ${x.ok?'ok':'no'}"><span>${x.e}</span><span>${(x.lines||[]).map(l=>fmt(l.amt)+' × '+resName(l.item)).join(' + ')}<small>${x.n}</small></span><b>${x.ok?'+🪙'+fmt(x.reward):'missed'}</b></div>`).join('')}</div>`;
-  h+=`<div class="legend">Each season (${fmtTime(scLen())}) a buyer asks for up to ${SC_LINES} of its goods, sized on what your lines make and on your forest value. Rewards are about 1.5–2.5× the goods' value plus a ${Math.round((SC_PAY-1)*100)}% seasonal premium. A signed contract runs in its own slot until the season ends: it takes the surplus plus at least ${Math.round(SC_SHARE*100)}% of each line's output, or delivers from storage. Missing it costs nothing.</div>`;
+  h+=`<div class="legend">Each season (${fmtTime(scLen())}) a buyer asks for up to ${SC_LINES} of its goods, sized on what your lines make and on your forest value. Rewards are about 1.5–2.5× the goods' value plus a ${Math.round((SC_PAY-1)*100)}% seasonal premium. A signed contract runs in its own slot until the season ends, and a delivered one brings the next buyer about a minute later: it takes the surplus plus at least ${Math.round(SC_SHARE*100)}% of each line's output, or delivers from storage. Missing it costs nothing.</div>`;
   return h;
 }
 function scBind(){const y=$('scYes'),n=$('scNo'),d=$('scDel');

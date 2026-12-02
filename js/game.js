@@ -1,7 +1,7 @@
 /* Timber Tycoon bundle. Built by tools/build_js.py — edit js/*.js, then rebuild. */
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.63';
+const VERSION='2.64';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -316,7 +316,7 @@ const ACH=[
   {id:'fix5',g:'sys',t:'bronze',e:'🔩',n:'Quick Fix',d:'Use Repair now 5 times',p:()=>[achMish('repairs'),5]},
   {id:'guard',g:'sys',t:'silver',e:'💂',n:'Night Watch',d:'Have the night guard stop a theft',p:()=>[achMish('dodged'),1]},
   {id:'ins3',g:'sys',t:'gold',e:'🛡️',n:'Fully Covered',d:'Insurance Lv 3',p:()=>[(S.mish&&S.mish.ins)||0,3]},
-  {id:'slots3',g:'sys',t:'silver',e:'📋',n:'Full Board',d:'Run 3 client orders at once',p:()=>[(S.orders&&S.orders.acts&&S.orders.acts.length)||0,3]},
+  {id:'slots3',g:'sys',t:'silver',e:'📋',n:'Full Board',d:'Run 3 client orders at once',p:()=>[typeof ordBusy==='function'?ordBusy():0,3]},
   {id:'order50',g:'sys',t:'gold',e:'🏅',n:'Preferred Supplier',d:'Complete 50 client orders',p:()=>[(S.orders&&S.orders.done)||0,50]},
   {id:'ship10',g:'sys',t:'silver',e:'🚢',n:'Export Desk',d:'Complete 10 export contracts',p:()=>[(S.ship&&S.ship.stats&&S.ship.stats.contracts)||0,10]},
   {id:'train1',g:'sys',t:'bronze',e:'🎓',n:'Night School',d:'Finish a staff training',p:()=>[(S.staff&&S.staff.trained)||0,1]},
@@ -381,7 +381,7 @@ function freshState(keep){
     planters:{planter:1,team:0,nursery:0,sdrone:0},forest:{m:1200,y:0,s:0,st:0,eff:1,warn:0,D:0},forestLife:{planted:0},prefs:{autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},power:{lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}},mish:{next:0,ins:0,broke:{},log:[],stats:{n:0,dodged:0,lost:0,repairs:0}},staff:{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false},
     builders:{lvl:0,on:true,plan:'ms',budget:.25,off:{},jobs:[],stats:{lv:0,spent:0,jobs:0},seq:0,cool:0},
     ship:{dock:1,fork:2,fspd:0,crane:0,bays:[],contract:null,offer:null,nextOffer:40,stats:{trucks:0,contracts:0,bonus:0,failed:0}},
-    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
+    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},yard:{lvl:0,sell:true,sold:0,earned:0},vil:{req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
    
     bp:{act:0,slots:[null,null,null],run:true,budget:.5,cool:0,stats:{steps:0,spent:0,lv:0,full:0,saved:0},r:{staff:{},set:0,done:0,t0:0}}};   // v2.35 Replant Blueprints (plans kept through Replant)   // v2.30 logistics (Forklift Depot level; v2.31 belt levels per link; v2.32 Drone Port level; rebuilt after a Replant)
     // v2.17 line specialisations   // v2.7: one free planter, a full forest
@@ -514,7 +514,10 @@ function sanitizeState(s){
   if(s.collectors&&typeof s.collectors==='object') for(const k in s.collectors) s.collectors[k]=Math.max(0,Math.floor(+s.collectors[k]||0));
   if(!s.logi||typeof s.logi!=='object'||Array.isArray(s.logi)) s.logi={fk:0};s.logi.fk=Math.max(0,Math.min(10,Math.floor(+s.logi.fk||0)));   // v2.30
   {const b=s.logi.belt&&typeof s.logi.belt==='object'&&!Array.isArray(s.logi.belt)?s.logi.belt:{},o={};for(const k of ['sawmill','chipper','peeler','beamsaw']) o[k]=Math.max(0,Math.min(10,Math.floor(+b[k]||0)));s.logi.belt=o;}   // v2.31 belts (v2.30 saves have none)
-  s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));   // v2.32 Drone Port (v2.31 saves have none)
+  s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));
+   // v2.32 Drone Port (v2.31 saves have none)
+  if(typeof yardNorm==='function') yardNorm(s);   // v2.64 Log Yard levels (older saves have none)
+  if(typeof vilNorm==='function') vilNorm(s);   // v2.64 village requests and services
   if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village. v2.61: the stage follows s.runCS, not the run still in S
   return s;
 }
@@ -534,6 +537,7 @@ function computeMods(){
   if(S.ship&&S.ship.dock>1) m.priceAll*=1+.02*(S.ship.dock-1);   // v2.13 export premium (shipping dock)
   if(typeof staffDockPrem==='function') m.priceAll*=1+staffDockPrem();   // v2.14 dock workers
   if(typeof applySpecMods==='function') applySpecMods(m);   // v2.17 master-craft lines
+  if(typeof vilApply==='function') vilApply(m);   // v2.64 village services
   m.ach=1+ACH_BONUS*achCount();
   m.rep=(typeof rpApply==='function'?rpApply(m):1+0.1*S.seeds)*m.ach;   // v2.18 Forest Legacy (js/replant.js)
   return m;
@@ -545,7 +549,7 @@ function saleValue(k){return canSell(k)?price(k):0;}
 /* Log Yard: holds ~3 min of collection (at least 600 × forest value). When it is full the collectors stop felling
    (nothing is wasted, the forest is spared). v2.61: the 600-log floor follows cs(), so a replanted tap is not bigger than the yard.
    At ×1 the floor is still 600, and a crew whose rate already exceeds it is unchanged. */
-function logCap(){return Math.max(600*cs(),logRatePot()*180);}
+function logCap(){const m=typeof yardMul==='function'?yardMul():1;return Math.max(600*cs()*m,logRatePot()*(typeof yardSecs==='function'?yardSecs():180));}   // v2.64: 10 min of output, more with Log Yard levels (js/yard.js)
 function yardRun(){return S&&isFinite(S.yardRun)?S.yardRun:1;}
 function yardFull(){return yardRun()<.95;}
 /* v2.40 Log Yard overflow: when the yard is full, the logs the collectors (and taps) bring in on top of it are no longer wasted.
@@ -556,8 +560,8 @@ function yardFull(){return yardRun()<.95;}
       up to the plant's normal fuel need, so it never runs bigger than before; the pellets and charcoal it saves are sold or used.
    Only what neither sink takes is lost, and only then do collectors idle (S.yardRun counts the logs that found a use). */
 const OVF_CHIP=.5;
-const YOVF={chip:0,pow:0,chips:0,w:0,in:0};   // smoothed rates per second (UI only; not saved)
-let ovfTap=0, ovfLast={chip:0,pow:0,chips:0,w:0};   // taps on a full yard wait here for the next tick · last tick's split (tests)
+const YOVF={chip:0,pow:0,chips:0,w:0,in:0,sell:0};   // smoothed rates per second (UI only; not saved)
+let ovfTap=0, ovfLast={chip:0,pow:0,chips:0,w:0,sell:0};   // taps on a full yard wait here for the next tick · last tick's split (tests)
 function ovfChipOk(){const st=S.buildings.chipper;return !!(st&&st.lvl&&st.on&&!onFire('chipper')&&!(typeof mishPaused==='function'&&mishPaused('chipper')));}
 /* overflow logs per second the Chipper's chute can take (0 when it is not built, off, on fire or broken down) */
 function ovfChipCap(){return ovfChipOk()?OVF_CHIP*BMAP.chipper.inp.logs*bSpeed('chipper')*bInMult('chipper'):0;}
@@ -565,7 +569,7 @@ function ovfChipCap(){return ovfChipOk()?OVF_CHIP*BMAP.chipper.inp.logs*bSpeed('
 function ovfChipYield(){return BMAP.chipper.out.chips/(BMAP.chipper.inp.logs*bInMult('chipper'))*bOutK('chipper','chips');}
 /* overflow logs per second the power plant can burn (its whole fuel need, in logs) */
 function ovfPowCap(){if(typeof pwLvl!=='function'||!pwLvl()||S.power.on===false||pwLogMode()==='off') return 0;return pwNeed().total/PW_LOG_FUEL;}
-function ovfSinks(){return {chip:ovfChipCap()>0,pow:ovfPowCap()>0};}
+function ovfSinks(){return {chip:ovfChipCap()>0,pow:ovfPowCap()>0,sell:typeof yardSellOn==='function'&&yardSellOn()};}   // v2.64: scrap sale
 function ovfActive(){return YOVF.chip+YOVF.pow>1e-9&&(yardFull()||YOVF.in>1e-9);}
 /* the chute step, called from tick() after production (so chip storage room is known) */
 function ovfToChipper(n,dt,caps){if(!(n>0)) return [0,0];const cap=ovfChipCap()*dt;if(!(cap>0)) return [0,0];const y=ovfChipYield();if(!(y>0)) return [0,0];
@@ -738,15 +742,16 @@ function tick(dt,offline){
   if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'pri');   // v2.37: a signed seasonal contract loads its share before the boiler
   let ovC=[0,0];if(ovf>1e-12){ovC=ovfToChipper(ovf,dt,caps);ovf-=ovC[0];if(ovC[1]>0) fl.chips.p+=ovC[1];}   // v2.40 overflow → the Wood Chipper's chute
   if(typeof powerTick==='function') powerTick(demand,dt,fl,frac,ovf);   // v2.10: the power plant takes its fuel before auto-sell (v2.40: overflow logs first)
-  {const ovP=typeof pwOvfLogs==='number'?pwOvfLogs:0;ovf=Math.max(0,ovf-ovP);fl.logs.w=ovf;   // v2.40: only what neither sink took is lost
-    const used=ovC[0]+ovP,f=lr>1e-12?Math.min(1,(acc+Math.min(ovCol,used))/lr):(S.res.logs>=logCap()-1e-9&&!(used>0)?0:1);   // collectors' logs count first, taps after
+  let ysc=0;{const ovP=typeof pwOvfLogs==='number'?pwOvfLogs:0;ovf=Math.max(0,ovf-ovP);
+    const ys=typeof yardScrap==='function'?yardScrap(ovf,demand.logs,dt):[0,0];ovf-=ys[0];ysc=ys[1];fl.logs.w=ovf;   // v2.40: only what neither sink took is lost (v2.64: the rest is sold as scrap)
+    const used=ovC[0]+ovP+ys[0],f=lr>1e-12?Math.min(1,(acc+Math.min(ovCol,used))/lr):(S.res.logs>=logCap()-1e-9&&!(used>0)?0:1);   // collectors' logs count first, taps after
     S.yardRun=yardRun()+(f-yardRun())*Math.min(1,dt/2);if(S.yardRun>.999&&f>=1) S.yardRun=1;
-    ovfLast={chip:ovC[0],pow:ovP,chips:ovC[1],w:ovf};
-    if(!offline){const a=Math.min(1,dt/1.5);YOVF.chip+=(ovC[0]/dt-YOVF.chip)*a;YOVF.pow+=(ovP/dt-YOVF.pow)*a;YOVF.chips+=(ovC[1]/dt-YOVF.chips)*a;YOVF.w+=(ovf/dt-YOVF.w)*a;YOVF.in+=((ovCol+tap)/dt-YOVF.in)*a;
+    ovfLast={chip:ovC[0],pow:ovP,chips:ovC[1],w:ovf,sell:ys[0]};
+    if(!offline){const a=Math.min(1,dt/1.5);YOVF.chip+=(ovC[0]/dt-YOVF.chip)*a;YOVF.pow+=(ovP/dt-YOVF.pow)*a;YOVF.chips+=(ovC[1]/dt-YOVF.chips)*a;YOVF.w+=(ovf/dt-YOVF.w)*a;YOVF.sell+=(ys[0]/dt-YOVF.sell)*a;YOVF.in+=((ovCol+tap)/dt-YOVF.in)*a;
       for(const k in YOVF) if(YOVF[k]<1e-9) YOVF[k]=0;}
     else if(offlineAcc){offlineAcc.ovf=(offlineAcc.ovf||0)+used;}}
-  orderCollect(demand,dt,offline,pend); dailyCollect(demand,dt,offline,pend); if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'sur'); tradeCollect(demand,dt,pend); priRateTick(dt); researchTick(dt); if(!offline&&typeof rpTick==='function'&&(S.time%5)<dt) rpTick();
-  let earned=0;const sold=SOLD_TMP;for(const k in sold) sold[k]=0;
+  orderCollect(demand,dt,offline,pend); dailyCollect(demand,dt,offline,pend); if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'sur'); tradeCollect(demand,dt,pend); if(typeof vilCollect==='function') vilCollect(demand,dt,offline); priRateTick(dt); researchTick(dt); if(!offline&&typeof rpTick==='function'&&(S.time%5)<dt) rpTick();
+  let earned=ysc;const sold=SOLD_TMP;for(const k in sold) sold[k]=0;
   for(const r of RES){
     if(!S.autosell[r.id]||!canSell(r.id)) continue;
     const reserve=((dHi[r.id]+(loUsed[r.id]||0)*1.05)/dt)*Math.max(BUFFER_SEC,dt*1.5);   // v2.33: a surplus consumer only reserves what it actually used (an idle Panel Press must not hoard planks)
@@ -767,7 +772,7 @@ function tick(dt,offline){
   }
   if(typeof byTick==='function') byTick(dt,offline);   // v2.12: construction crews
   if(typeof bpTick==='function') bpTick(dt,offline);   // v2.35: blueprint restore queue
-  orderTick(dt,offline); dailyTick(dt,offline); if(typeof scTick==='function') scTick(dt,offline); tradeTick(dt,offline);
+  orderTick(dt,offline); dailyTick(dt,offline); if(typeof scTick==='function') scTick(dt,offline); tradeTick(dt,offline); if(typeof vilTick==='function') vilTick(dt,offline);
   S.events=S.events.filter(e=>e.ends>S.time);
   if(offline){ if(S.nextEvent<S.time) S.nextEvent=S.time+60; }
   else if(S.time>=S.nextEvent){ triggerEvent(); S.nextEvent=S.time+90+Math.random()*90; }
@@ -904,6 +909,7 @@ function doPrestige(){
   keep.ship=typeof shKeep==='function'?shKeep():S.ship;   // v2.13: docks, forklifts and crane are kept through Replant
   {const B=S.builders||{};keep.builders={lvl:B.lvl||0,on:B.on!==false,plan:B.plan||'ms',budget:B.budget||.25,off:Object.assign({},B.off||{}),jobs:[],stats:Object.assign({lv:0,spent:0,jobs:0},B.stats||{}),seq:B.seq||0,cool:0};}   // v2.12: the yard stays built, jobs are dropped
   keep.bp=typeof bpKeep==='function'?bpKeep():S.bp;   // v2.35: blueprints stay, the run's restore progress starts over
+  if(typeof vilFresh==='function'){const v=S.vil||{},k=vilFresh();k.gwLife=+v.gwLife||0;k.done=+v.done||0;k.failed=+v.failed||0;k.earned=+v.earned||0;keep.vil=k;}   // v2.64: requests, goodwill and services reset; lifetime counters stay
   keep.town={made:0,stage:0,best:(S.town&&isFinite(+S.town.best)?Math.max(0,Math.min(6,Math.floor(+S.town.best))):0),seen:0};   // v2.55: the village resets, the best stage stays for trophies
   // v2.62: research capstones are not copied. freshState starts S.cap at {}, so the next run picks again.
   S=freshState(keep); rpStartRun(); M=computeMods(); if(typeof bpStartRun==='function') bpStartRun();   // v2.18: Seed Shop start bonuses, fresh run goals
@@ -1257,10 +1263,10 @@ function bldNextCost(id){const st=S.buildings[id],b=BMAP[id];return bulkCost(b.c
 
 /* ---------- UI: building sheet tabs (Overview | 🛠 Workstations) ---------- */
 let bpTabSel='ov', wsSig='';
-function bpTab(t){bpTabSel=t==='ws'?'ws':'ov';wsSig='';const m=$('bpMain');if(m) m.classList.toggle('ws-mode',bpTabSel==='ws');
+function bpTab(t){bpTabSel=t==='ws'?'ws':t==='fl'?'fl':'ov';wsSig='';const m=$('bpMain');if(m){m.classList.toggle('ws-mode',bpTabSel==='ws');m.classList.toggle('fl-mode',bpTabSel==='fl');}const fw=$('bpFl');if(fw) fw._h='';   // v2.64: 📊 Flow tab (js/bflow.js)
   document.querySelectorAll('#bpTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===bpTabSel));
   if(typeof haptic==='function') haptic(6);if(typeof render==='function') render();}
-function wsTabsInit(){const T=$('bpTabs');if(!T||T._i) return;T._i=1;T.querySelectorAll('button').forEach(b=>b.onclick=()=>bpTab(b.dataset.t));const g=$('bpWsGo');if(g) g.onclick=()=>bpTab('ws');}
+function wsTabsInit(){const T=$('bpTabs');if(!T||T._i) return;T._i=1;T.querySelectorAll('button').forEach(b=>b.onclick=()=>bpTab(b.dataset.t));const g=$('bpWsGo');if(g) g.onclick=()=>bpTab('ws');const fg=$('bpFlGo');if(fg) fg.onclick=()=>bpTab('fl');}
 const WS_COL={spd:'#e8742a',yld:'#4fa633',inp:'#3e86c8',prc:'#c9a227'};
 /* tiny isometric interior: a floor slab and the three workstations; height and colour follow their level */
 function wsDrawInterior(cv,id){
@@ -1284,8 +1290,9 @@ function wsDrawInterior(cv,id){
 }
 function updateBldWs(b){
   const T=$('bpTabs'),W=$('bpWs');if(!T||!W) return;wsTabsInit();
-  const st=S.buildings[b.id],has=wsHas(b.id)&&st.lvl>0;T.classList.toggle('hidden',!has);
+  const st=S.buildings[b.id],has=wsHas(b.id)&&st.lvl>0;T.classList.toggle('hidden',!st.lvl);{const wt=$('bpWsTab');if(wt) wt.classList.toggle('hidden',!has);const fg=$('bpFlGo');if(fg) fg.classList.toggle('hidden',!st.lvl);}   // v2.64: the tabs show for any built building (Flow); Stations only where there are workstations
   if(!has&&bpTabSel==='ws') bpTab('ov');
+  if(!st.lvl&&bpTabSel==='fl') bpTab('ov');
   const blk=has&&wsBlocked(b.id),t=blk?'🔒':'';for(const id of ['bpWsN','bpWsGoN']){const c=$(id);if(c&&c.textContent!==t) c.textContent=t;}
   const go=$('bpWsGo');if(go){go.classList.toggle('hidden',!has);go.classList.toggle('alert',blk);}
   if(!has||bpTabSel!=='ws'){W.classList.add('hidden');return;}
@@ -1523,7 +1530,7 @@ function updateBuildingSheet(){
   if(b.id==='sawmill'&&sawByLogs()){   // v2.20.1: the first Sawmill is built with logs, with a progress bar
     const have=Math.min(S.res.logs,SAW_LOGS),lh=`🔨 Build<small>🪵 ${fmt(Math.floor(have))} / ${SAW_LOGS} logs</small>`;if(bb._h!==lh){bb.innerHTML=lh;bb._h=lh;}
     bb.disabled=!sawLogsOk();$('bpPbar').style.width=(have/SAW_LOGS*100).toFixed(0)+'%';}
-  updateStorageBlock(b); if(typeof updateBldSpec==='function') updateBldSpec(b); updateBldMgr(b); if(typeof updateBldBy==='function') updateBldBy(b); updateBldWs(b);
+  updateStorageBlock(b); if(typeof updateBldSpec==='function') updateBldSpec(b); updateBldMgr(b); if(typeof updateBldBy==='function') updateBldBy(b); updateBldWs(b); if(typeof bfUpdate==='function') bfUpdate(b);
 }
 function cycleBuilding(d){
   if(!sheetBld) return; let i=BUILDINGS.findIndex(b=>b.id===sheetBld);
@@ -1757,6 +1764,7 @@ function ordPlan(k,dur,frac,mult,minSec){
 // reward proportional to the goods' value: value × [lo … hi]; inside that band it follows ~incK of income over the timer
 function ordPay(amt,k,dur,lo,hi,incK){const val=amt*price(k);const m=Math.min(hi,Math.max(lo,ordInc()*dur*incK/Math.max(1e-12,val)));return Math.max(val*m,ORD_MIN_PAY*cs());}
 function ordSlots(){return 1+(BUILDINGS.some(b=>BTIER[b.id]===2&&S.buildings[b.id].lvl>0)?1:0)+(S.premium&&S.premium.lvl>0?1:0);}   // orders in progress at once
+function ordBusy(O){O=O||S.orders;return O&&O.acts?O.acts.filter(o=>o.ch===undefined).length:0;}   // v2.64: a project runs in its own slot
 function ordBoardMax(){return Math.min(3,1+ordSlots());}   // clients waiting on the board
 function ordGap(){return 45+Math.random()*30;}
 function ordValid(o){return !!(o&&typeof o==='object'&&RMAP[o.item]&&isFinite(o.amt)&&o.amt>0&&isFinite(o.reward));}
@@ -1797,7 +1805,7 @@ function makeOrder(forceItem){
 function offerOrder(forceItem){const O=ordNorm(); const o=makeOrder(forceItem); if(!o) return false; if(forceItem) O.offers.unshift(o); else O.offers.push(o); orderFx('offer'); return true;}
 function ordFind(list,id){return id===undefined||id===null?list[0]:list.find(x=>x.id===id);}
 function acceptOrder(id){const O=ordNorm(); const o=ordFind(O.offers,id); if(!o) return false;
-  if(O.acts.length>=ordSlots()){if(typeof toast==='function') toast(`📋 All <b>${ordSlots()}</b> order slots are busy. Finish one first.`,2600);return false;}
+  if(ordBusy(O)>=ordSlots()){if(typeof toast==='function') toast(`📋 All <b>${ordSlots()}</b> order slots are busy. Finish one first.`,2600);return false;}
   O.offers.splice(O.offers.indexOf(o),1); o.ends=S.time+o.dur; o.got=0; O.acts.push(o); sfx('buy'); orderFx('accept'); render(); return true;}
 function declineOrder(id){const O=ordNorm(); const o=ordFind(O.offers,id); if(!o) return false; O.offers.splice(O.offers.indexOf(o),1); O.next=Math.max(O.next,S.time+30); orderFx('decline'); render(); return true;}
 function deliverFromStock(id){const O=ordNorm(); const o=ordFind(O.acts,id); if(!o) return 0; const n=Math.min(S.res[o.item],o.amt-o.got); if(n<=0) return 0; S.res[o.item]-=n; o.got+=n; if(o.got>=o.amt-1e-6) completeOrder(false,o); render(); return n;}
@@ -1831,7 +1839,7 @@ function orderTick(dt,offline){
     if(!offline){toast(`${o.e} ${o.client}'s order ran out of time (${fmt(o.got)}/${fmt(o.amt)}). No penalty — another client will call soon.`,4500);orderFx('fail',o);}}
   if(typeof chainTick==='function') chainTick(dt,offline);   // v2.34 order chains
   if(offline){if(O.next<S.time) O.next=S.time+30;return;}
-  const room=O.offers.length<ordBoardMax()&&!(O.acts.length>=ordSlots()&&O.offers.length>=1);
+  const room=O.offers.length<ordBoardMax()&&!(ordBusy(O)>=ordSlots()&&O.offers.length>=1);
   if(room&&S.time>=O.next&&ordersOpen()){O.next=S.time+(offerOrder()?ordGap():30);}
 }
 function orderFx(kind,o){scene.orderEv={kind,t:0,o};if(kind==='offer'){sfx('event');const c=$('orderCard');if(c){c.classList.remove('pop');void c.offsetWidth;c.classList.add('pop');}}}
@@ -2022,7 +2030,7 @@ function renderOrderCard(){
   const c=$('orderCard'); if(!c) return; const O=ordNorm(); const o=O.offer||O.active;
   $('ordDot').classList.toggle('hidden',!(O.offers.length||dailyAwaiting()||(O.chain&&O.chain.state==='offer')||(typeof scAttn==='function'&&scAttn())));
   if(!o){if(c.dataset.on){c.dataset.on='';c.className='hidden';} return;}
-  const mode=O.offer?'offer':'active', more=O.offers.length+O.acts.length-1, full=O.acts.length>=ordSlots();
+  const mode=O.offer?'offer':'active', more=O.offers.length+O.acts.length-1, full=ordBusy(O)>=ordSlots();
   const sig=mode+o.id+'|'+more+'|'+full+'|'+(o.ch!==undefined?o.chStep:'');
   if(sig!==ordCardSig){ordCardSig=sig;const pop=!c.dataset.on||c.dataset.oid!==String(o.id);c.dataset.on='1';c.dataset.oid=o.id;c.className=(mode==='offer'?'offer'+(pop?' pop':''):'active'+(o.ch!==undefined?' chain':''));
     const mb=more>0?`<span class="oc-more" title="More orders on the board">+${more}</span>`:'';
@@ -2075,9 +2083,9 @@ function updateOrders(){
       }
     } else {
       // Clients tab — v2.25: an order board (several clients wait, several orders run at once)
-      const slots=ordSlots(), full=O.acts.length>=slots;
-      h+=`<div class="ord-board"><span>📋 <b>${O.acts.length}/${slots}</b> in progress</span><span>☎️ <b>${O.offers.length}</b> waiting</span><small>${slots<3?(slots<2?'+1 slot with a Phase II line':'+1 slot with the Premium Area'):'3 of 3 slots unlocked'}</small></div>`;
-      if(typeof chainCardHtml==='function') h+=chainCardHtml(slots,full);   // v2.34: the project in hand (its running step lives on this card)
+      const slots=ordSlots(), full=ordBusy(O)>=slots;
+      h+=`<div class="ord-board"><span>📋 <b>${ordBusy(O)}/${slots}</b> in progress${O.chain&&O.chain.state==='run'?' · 🔗 1 project':''}</span><span>☎️ <b>${O.offers.length}</b> waiting</span><small>${slots<3?(slots<2?'+1 slot with a Phase II line':'+1 slot with the Premium Area'):'3 of 3 slots unlocked'}</small></div>`;
+      if(typeof chainCardHtml==='function') h+=chainCardHtml(slots,false);   // v2.34: the project in hand (its running step lives on this card)
       O.acts.filter(o=>o.ch===undefined).forEach((o,i)=>{const r=RMAP[o.item];
         h+=`<div class="ord-card act${o.premium?' prem':''}" data-oid="${o.id}"><div class="oc-h"><span class="oc-e big">${o.e}</span><div class="oc-t"><small>${o.premium?'💎 Premium order':'Client order'} · in progress</small><b>${o.client}</b></div></div>
           <div class="io" style="margin:8px 0"><div class="r">${svgIcon(r.svg,22)}<div>${fmt(o.amt)}<small>${r.name}</small></div></div><span class="arr">➜</span><div class="r">${svgIcon('coins',22)}<div>${fmt(o.reward)}<small>reward${bonusTxt(o)}</small></div></div></div>
@@ -2095,7 +2103,7 @@ function updateOrders(){
       if(!O.chain&&ordersOpen()&&typeof chainsOpen==='function') h+=`<div class="hint ch-hint" id="chNone"></div>`;
       if(O.hist.length) h+=`<div class="list" style="margin-top:7px">${O.hist.slice().reverse().map(x=>`<div class="hrow ${x.ok?'ok':'no'}"><span>${x.e}</span><span>${fmt(x.amt)} × ${resName(x.item)}<small>${x.client}${x.ch?` · 🔗 ${x.ch}`:''}</small></span><b>${x.ok?'+🪙'+fmt(x.reward):'missed'}</b></div>`).join('')}</div>`;
       h+=`<button class="btn wood big" id="opPrem" style="margin-top:10px">🏛️ Premium Factory Area${S.premium.lvl?` · Lv ${S.premium.lvl}`:''}</button>`;
-      h+=`<div class="legend">Clients call every minute or so and wait on the board (up to ${ordBoardMax()}). Run up to <b>${slots}</b> order${slots>1?'s':''} at once (more slots with Phase II goods and the Premium Area). Amounts follow what your lines make, and rewards are about 1.5–2.5× the goods' value. Accepted orders are priority contracts: they take the surplus plus at least 70% of the item's output until they're filled, or deliver straight from storage. 🔗 Client projects are chains of orders: each delivery unlocks the next, bigger one, and the last pays a chain bonus.</div>`;
+      h+=`<div class="legend">Clients call every minute or so and wait on the board (up to ${ordBoardMax()}). Run up to <b>${slots}</b> order${slots>1?'s':''} at once (more slots with Phase II goods and the Premium Area). A client project runs in its own slot. Amounts follow what your lines make, and rewards are about 1.5–2.5× the goods' value. Accepted orders are priority contracts: they take the surplus plus at least 70% of the item's output until they're filled, or deliver straight from storage. 🔗 Client projects are chains of orders: each delivery unlocks the next, bigger one, and the last pays a chain bonus.</div>`;
     }
     $('ordBody').innerHTML=h;
     document.querySelectorAll('#ordTabs button').forEach(b=>b.onclick=()=>{ordTab=b.dataset.t;ordSig='';updateOrders();});
@@ -2164,6 +2172,7 @@ function setupPremiumUI(){
 /* ===================== v2.34: ORDER CHAINS (item 11) =====================
    A client project of CH_STEPS client orders for the same customer. Only the first order is on offer; each delivered order
    unlocks the next, larger one (straight into the same slot), and the last one pays a chain bonus on top.
+   v2.64: a project has its own slot; its step does not count against the client order slots (ordBusy).
    Built on the v2.25 order rules, never replacing them:
    - every step is sized with ordPlan() (real output, ≥ 20 units, value floor = seconds of this run's income, forest value
      as the floor), with a growing difficulty factor CH_MULT[i] (the same knob daily contracts use) and at least
@@ -2245,7 +2254,6 @@ function offerChain(forceKey){const O=ordNorm(); if(O.chain) return false; const
 function chStepOrder(ch,i){const s=ch.steps[i];return {item:s.item,amt:s.amt,dur:s.dur,reward:s.reward,bonus:null,client:ch.client,e:ch.e,premium:!!RMAP[s.item].premium,got:0,
   ends:S.time+s.dur,id:Math.floor(Math.random()*1e9),ch:ch.id,chStep:i,chN:ch.steps.length};}
 function acceptChain(){const O=ordNorm(), ch=O.chain; if(!ch||ch.state!=='offer') return false;
-  if(O.acts.length>=ordSlots()){if(typeof toast==='function') toast(`🔗 All <b>${ordSlots()}</b> order slots are busy. Finish one to start the project.`,2600);return false;}
   // the first step is re-sized on today's output when you start (the offer may have waited a few minutes)
   const p=chPlanAll(ch.steps.map(s=>s.item)); p.forEach((x,i)=>Object.assign(ch.steps[i],{amt:x.amt,dur:x.dur,reward:x.reward})); ch.bonus=chBonus(ch);
   ch.state='run'; ch.step=0; ch.started=S.time; O.acts.push(chStepOrder(ch,0)); chSig=''; if(typeof sfx==='function') sfx('buy'); if(typeof orderFx==='function') orderFx('accept'); render(); return true;}
@@ -2282,9 +2290,9 @@ function chainStepFail(o,offline){
 function chainTick(dt,offline){
   const O=S.orders; if(!O) return; const ch=O.chain;
   if(ch&&ch.state==='offer'&&S.time>=ch.expires){O.chain=null;O.chLast=ch.k;O.chNext=S.time+90;chSig='';return;}
-  if(ch&&ch.state==='run'&&!chActOf(ch)){   // damaged save: the running step went missing → start it again, or end the project
-    if(O.acts.length<ordSlots()){const pv=ch.step?ch.steps[ch.step-1]:null,P=chPlanAll(ch.steps.map(x=>x.item),ch.step,pv?pv.amt*price(pv.item):0,pv?pv.reward:0);P.forEach((x,j)=>Object.assign(ch.steps[ch.step+j],{amt:x.amt,dur:x.dur,reward:x.reward}));ch.bonus=chBonus(ch);O.acts.push(chStepOrder(ch,ch.step));}
-    else {O.chain=null;O.chNext=S.time+120;} chSig=''; return;}
+  if(ch&&ch.state==='run'&&!chActOf(ch)){   // damaged save: the running step went missing → start it again (v2.64: in the project's own slot)
+    {const pv=ch.step?ch.steps[ch.step-1]:null,P=chPlanAll(ch.steps.map(x=>x.item),ch.step,pv?pv.amt*price(pv.item):0,pv?pv.reward:0);P.forEach((x,j)=>Object.assign(ch.steps[ch.step+j],{amt:x.amt,dur:x.dur,reward:x.reward}));ch.bonus=chBonus(ch);O.acts.push(chStepOrder(ch,ch.step));}
+    chSig=''; return;}
   if(offline||ch) return;
   if(!(O.chNext>0)){O.chNext=S.time+90;return;}
   if(S.time>=O.chNext&&chainsOpen()){if(!offerChain()) O.chNext=S.time+60;}
@@ -2331,7 +2339,7 @@ function chainLive(){
   if(ch.state==='offer'){
     bar.style.width=Math.max(0,(ch.expires-S.time)/CH_OFFER_SEC*100)+'%'; chip.textContent='Offer ends in '+fmtTime(Math.max(0,ch.expires-S.time));
     const tot=ch.steps.reduce((a,s)=>a+s.reward,0)+ch.bonus;
-    const t=`Each delivered order unlocks the next, bigger one in the same slot. Later amounts follow your output when they unlock. Whole project ≈ <b>🪙${fmt(tot)}</b>.`;
+    const t=`It runs in its own slot, next to your client orders. Each delivered order unlocks the next, bigger one. Later amounts follow your output when they unlock. Whole project ≈ <b>🪙${fmt(tot)}</b>.`;
     if(tx._t!==t){tx.innerHTML=t;tx._t=t;} return;}
   const o=chActOf(ch); if(!o) return;
   const f=(ch.step+Math.min(1,o.got/o.amt))/n; bar.style.width=(f*100).toFixed(1)+'%';
@@ -2429,7 +2437,10 @@ function setupWx(){const el=$('wxChip'); if(el) el.onclick=e=>{e.stopPropagation
    the season. It runs in its own slot (no client order slot) and takes ≥ SC_SHARE of each line's output (before the power
    plant takes its fuel) plus the surplus, or delivers from storage. Missing it costs nothing. Unlock: a Phase II line
    running and SC_UNLOCK × forest value earned this run (so the first minutes of a run play exactly as before). Replant ends the contract in hand; trophies, counters
-   and "this season is done" stay. */
+   and "this season is done" stay.
+   v2.64: a delivered contract no longer ends the season. SC_AGAIN s later the next buyer of the same season calls, sized
+   on the time that is left, as long as at least SC_MIN_LEFT + 60 s of the season remain. `s.again` holds that moment. */
+const SC_AGAIN=60;   // v2.64: a delivered contract brings the next buyer this many seconds later, while the season has time left
 const SC_LINES=2, SC_WIN=480, SC_FRAC=.25, SC_MULT=2, SC_INC_K=.1, SC_PAY=1.2, SC_SHARE=.5, SC_UNLOCK=5e4, SC_MIN_LEFT=180, SC_LEAD=8, SC_MIN_SEC=1;
 const SC_THEMES={
   spring:{n:'Spring Building Season',c:'Nordic Housing Fair',e:'🏡',g:['houses','glulam','beams','panels','planks'],tr:'Spring Builder',
@@ -2454,7 +2465,7 @@ function scNorm(s){
   if(!s.won||typeof s.won!=='object'||Array.isArray(s.won)) s.won=f.won;
   for(const k of SC_IDS) s.won[k]=Math.max(0,Math.floor(+s.won[k]||0));
   for(const k of ['total','failed','earned']) if(!(isFinite(s[k])&&s[k]>=0)) s[k]=0;
-  if(!Number.isFinite(s.key)) s.key=-1; if(!Number.isFinite(s.next)) s.next=0;
+  if(!Number.isFinite(s.key)) s.key=-1; if(!Number.isFinite(s.next)) s.next=0; if(!Number.isFinite(s.again)) s.again=0; if(!Number.isFinite(s.round)) s.round=0;
   if(!Array.isArray(s.hist)) s.hist=[]; s.hist=s.hist.filter(h=>h&&typeof h==='object').slice(-6);
   if(!['wait','offer','run','done','missed','skip'].includes(s.st)) s.st='wait';
   const c=s.c, good=c&&typeof c==='object'&&SC_THEMES[c.sid]&&Array.isArray(c.lines)&&c.lines.length>=1&&c.lines.length<=3
@@ -2529,7 +2540,7 @@ function scComplete(offline){
   if(c.seed){S.seeds+=1;extra=' +1 🌱 Seed';}
   s.won[c.sid]=(s.won[c.sid]||0)+1; s.total++; s.earned+=c.reward;
   s.hist=s.hist.concat([{sid:c.sid,e:c.e,n:c.n,lines:c.lines.map(l=>({item:l.item,amt:l.amt})),reward:c.reward,ok:true}]).slice(-6);
-  s.c=null; s.st='done'; scSig=''; M=computeMods();
+  s.c=null; s.st='done'; s.again=S.time+SC_AGAIN; s.round=(s.round||0)+1; scSig=''; M=computeMods();
   if(!offline){toast(`${c.e} <b>${c.n}</b> delivered to ${c.client}! +🪙${fmt(c.reward)}${extra}`,5200,'ms-toast');if(typeof confettiBurst==='function') confettiBurst();sfx('unlock');
     if(typeof spawnCourierVan==='function') try{spawnCourierVan({item:c.lines[0].item,logo:'EXPORT'});}catch(e){}
     if(typeof checkAch==='function') checkAch(); if(typeof renderEvents==='function') renderEvents(true);}
@@ -2542,13 +2553,15 @@ function scTick(dt,offline){
   const s=scState(), key=scKey();
   if(s.key!==key){   // a new season: the running contract ends, a new one is drawn shortly
     if(s.st==='run') scFail(offline);
-    s.key=key; s.st='wait'; s.c=null; s.next=S.time+SC_LEAD; scSig='';}
+    s.key=key; s.st='wait'; s.c=null; s.next=S.time+SC_LEAD; s.again=0; s.round=0; scSig='';}
+  if(s.st==='done'&&s.again>0&&S.time>=s.again&&scAgainOk()){s.st='wait'; s.next=S.time; s.again=0; scSig='';}
   if(s.st==='offer'){if(scLeft()<SC_MIN_LEFT){s.c=null;s.st='missed';scSig='';return;} if((S.time%10)<dt) scResize(); return;}
   if(s.st!=='wait'||offline) return;
   if(S.time<s.next||scLeft()<SC_MIN_LEFT+60||!scOpen()) return;
   if(!scOffer()) s.next=S.time+20;
 }
-function scKeep(){const s=scState();return {key:s.key,st:s.st==='offer'||s.st==='run'?'wait':s.st,c:null,won:Object.assign({},s.won),total:s.total,failed:s.failed,earned:s.earned,hist:s.hist.slice(-6),next:0};}
+function scAgainOk(){return scLeft()>=SC_MIN_LEFT+60;}
+function scKeep(){const s=scState();return {key:s.key,st:s.st==='offer'||s.st==='run'?'wait':s.st,c:null,won:Object.assign({},s.won),total:s.total,failed:s.failed,earned:s.earned,hist:s.hist.slice(-6),next:0,again:s.st==='done'?s.again:0,round:s.round};}
 function scYear(){const s=S.seas;if(!s||!s.won) return 0;return SC_IDS.filter(k=>s.won[k]>0).length;}
 function scWon(k){return (S.seas&&S.seas.won&&S.seas.won[k])||0;}
 function scAttn(){const s=S.seas;return !!(s&&s.st==='offer');}
@@ -2556,14 +2569,14 @@ function openSeason(){openSheet('ord');ordTab='season';ordSig='';updateOrders();
 
 /* ---------- UI: the Season tab of the Orders sheet ---------- */
 let scSig='';
-function scSigOf(){const s=S.seas;if(!s) return '-';const c=s.c;return s.key+':'+s.st+':'+s.total+':'+scOpen()+':'+(c?c.id+':'+c.lines.map(l=>l.amt).join(',')+':'+c.reward:'');}
+function scSigOf(){const s=S.seas;if(!s) return '-';const c=s.c;return s.key+':'+s.st+':'+s.total+':'+scOpen()+':'+(s.st==='done'&&s.again>0?Math.ceil((s.again-S.time)/5)+':':'')+(c?c.id+':'+c.lines.map(l=>l.amt).join(',')+':'+c.reward:'');}
 function scPaneHtml(){
   const s=scState(), se=season(), th=SC_THEMES[se.id], c=s.c, nx=SEASONS[(seasonIdx()+1)%4], open=scOpen();
   let h=`<div class="sc-hero sc-${se.id}"><div class="dh-ic">${se.e}</div><div style="flex:1;min-width:0"><div class="dh-t">${th.n}</div>
     <div class="legend" style="margin:2px 0 0">${th.d}</div></div></div>
     <div class="bstatus"><div class="bar"><i id="scSeasonBar"></i></div><span class="chip off" id="scLeftChip"></span></div>`;
   if(!open){
-    h+=`<div class="hint" id="scLock">🔓 Seasonal export contracts open once a <b>Phase II</b> line is running and you have earned 🪙${fmt(SC_UNLOCK*cs())} this run. One themed contract per season, with a trophy for each season.</div>`;
+    h+=`<div class="hint" id="scLock">🔓 Seasonal export contracts open once a <b>Phase II</b> line is running and you have earned 🪙${fmt(SC_UNLOCK*cs())} this run. A themed contract each season (another one after each delivery while the season lasts), with a trophy for each season.</div>`;
   } else if(c){
     const run=s.st==='run';
     h+=`<div class="ord-card sc-card${run?' run':''}" id="scCard" data-scid="${c.id}"><div class="oc-h"><span class="oc-e big">${c.e}</span><div class="oc-t"><small>${se.e} ${run?'Seasonal contract · in progress':'Seasonal export contract · offer'}</small><b>${c.client}</b></div></div>
@@ -2572,7 +2585,7 @@ function scPaneHtml(){
       <div class="legend" id="scTx"></div>
       <div class="brow">${run?`<button class="btn wood" id="scDel" style="flex:1"></button>`:`<button class="btn red" id="scNo">Skip</button><button class="btn gold" id="scYes" style="flex:1">${se.e} Sign the contract</button>`}</div></div>`;
   } else {
-    const t=s.st==='done'?`✅ This season's contract is delivered. ${nx.e} <b>${nx.n}</b> brings the next one.`
+    const t=s.st==='done'?(s.again>0&&scLeft()-Math.max(0,s.again-S.time)>=SC_MIN_LEFT+60?`✅ Delivered! Another ${th.c} buyer calls in <b>${fmtTime(Math.max(0,s.again-S.time))}</b>.`:`✅ This season's contract is delivered. ${nx.e} <b>${nx.n}</b> brings the next one.`)
       :s.st==='skip'?`⏭ Skipped this season. ${nx.e} <b>${nx.n}</b> brings the next contract.`
       :s.st==='missed'?`⌛ This season's offer has passed. ${nx.e} <b>${nx.n}</b> brings the next contract.`
       :`☎️ ${th.c} is drawing up this season's contract for ${th.g.filter(k=>RMAP[k]).slice(0,3).map(resName).join(', ')}…`;
@@ -2582,7 +2595,7 @@ function scPaneHtml(){
   h+=`<h4>🗓️ Seasons</h4><div class="sc-year">${SC_IDS.map((k,i)=>{const w=scWon(k),x=SEASONS[i];return `<div class="${w?'on':''}${k===se.id?' cur':''}"><i>${x.e}</i><small>${SC_THEMES[k].tr}</small><b>${w?'✔ ×'+w:'—'}</b></div>`;}).join('')}</div>`;
   h+=`<div class="kv"><div>Delivered</div><div>${s.total}</div><div>Missed</div><div>${s.failed}</div><div>Earned</div><div>🪙${fmt(s.earned)}</div></div>`;
   if(s.hist.length) h+=`<div class="list" style="margin-top:7px">${s.hist.slice().reverse().map(x=>`<div class="hrow ${x.ok?'ok':'no'}"><span>${x.e}</span><span>${(x.lines||[]).map(l=>fmt(l.amt)+' × '+resName(l.item)).join(' + ')}<small>${x.n}</small></span><b>${x.ok?'+🪙'+fmt(x.reward):'missed'}</b></div>`).join('')}</div>`;
-  h+=`<div class="legend">Each season (${fmtTime(scLen())}) a buyer asks for up to ${SC_LINES} of its goods, sized on what your lines make and on your forest value. Rewards are about 1.5–2.5× the goods' value plus a ${Math.round((SC_PAY-1)*100)}% seasonal premium. A signed contract runs in its own slot until the season ends: it takes the surplus plus at least ${Math.round(SC_SHARE*100)}% of each line's output, or delivers from storage. Missing it costs nothing.</div>`;
+  h+=`<div class="legend">Each season (${fmtTime(scLen())}) a buyer asks for up to ${SC_LINES} of its goods, sized on what your lines make and on your forest value. Rewards are about 1.5–2.5× the goods' value plus a ${Math.round((SC_PAY-1)*100)}% seasonal premium. A signed contract runs in its own slot until the season ends, and a delivered one brings the next buyer about a minute later: it takes the surplus plus at least ${Math.round(SC_SHARE*100)}% of each line's output, or delivers from storage. Missing it costs nothing.</div>`;
   return h;
 }
 function scBind(){const y=$('scYes'),n=$('scNo'),d=$('scDel');
@@ -5291,9 +5304,10 @@ function flowOverlay(ctx){
 function updateFlowLegend(){
   const el=$('flowLegend');if(!el) return;el.classList.toggle('hidden',!flowOn);if(!flowOn) return;
   const s=flowStats(),h=`<b>🔀 Supply flow</b> <span class="fl-k ok"></span>fed <span class="fl-k warn"></span>low <span class="fl-k bad"></span>short <span class="fl-k sell"></span>sold${typeof TIER_S==='object'?' · <span class="tier-b t1">I</span>→<span class="tier-b t2">II</span>→<span class="tier-b t3">III</span>':''}${s.bad?` · <b class="fl-bad">${s.bad} short</b>`:''}`;
-  let tx=el.querySelector('.fl-txt');if(!tx){el.innerHTML='<span class="fl-txt"></span><div class="lg-fl"></div><div class="adv-box"></div>';tx=el.querySelector('.fl-txt');}
+  let tx=el.querySelector('.fl-txt');if(!tx){el.innerHTML='<span class="fl-txt"></span><div class="lg-fl ov-fl"></div><div class="lg-fl lg-only"></div><div class="adv-box"></div>';tx=el.querySelector('.fl-txt');}
   if(tx._h!==h){tx.innerHTML=h;tx._h=h;}
-  {const lf=el.querySelector('.lg-fl'),lh=(typeof ovfFlowLine==='function'?ovfFlowLine():'')+(typeof logiFlowLine==='function'?logiFlowLine():'')+(typeof townFlowLine==='function'?townFlowLine():'')+(typeof fmFlowLine==='function'?fmFlowLine():'');if(lf&&lf._h!==lh){lf.innerHTML=lh;lf._h=lh;const g=lf.querySelector('#lgFlowGo');if(g) g.onclick=e=>{e.stopPropagation();logiOpen();};}}   // v2.40 overflow line · v2.30 logistics tier · v2.55 town demand · v2.59 phase foremen
+  {const of=el.querySelector('.ov-fl'),oh=typeof ovfFlowLine==='function'?ovfFlowLine():'';if(of&&of._h!==oh){of.innerHTML=oh;of._h=oh;}}   // v2.64: the overflow line changes every frame; its own box keeps the Logistics button steady
+  {const lf=el.querySelector('.lg-only'),lh=(typeof logiFlowLine==='function'?logiFlowLine():'')+(typeof townFlowLine==='function'?townFlowLine():'')+(typeof fmFlowLine==='function'?fmFlowLine():'');if(lf&&lf._h!==lh){lf.innerHTML=lh;lf._h=lh;const g=lf.querySelector('#lgFlowGo');if(g) g.onclick=e=>{e.stopPropagation();logiOpen();};}}   // v2.40 overflow line · v2.30 logistics tier · v2.55 town demand · v2.59 phase foremen
   if(typeof advSummaryUpdate==='function') advSummaryUpdate(el.querySelector('.adv-box'));   // v2.29 top bottlenecks (rows stay put while you tap them)
 }
 (function initFlow(){
@@ -5471,7 +5485,7 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
      full, so some collectors idle) · 'idle' (no sink: collectors idle as before v2.40)
    - the HUD log chip, the Log Yard bar (Market), the Supply Flow line and arcs, the Advisor row / phone attention line, the
      Wood Chipper sheet's chute line, the Log Yard label in the scene and a calm "↪" float every few seconds. Read-only. */
-function ovfUsed(){return YOVF.chip+YOVF.pow;}
+function ovfUsed(){return YOVF.chip+YOVF.pow+(YOVF.sell||0);}
 function ovfState(){
   const u=ovfUsed(),full=yardFull(),th=Math.max(1e-6,.005*logRatePot());   // ignore the smoothed tail once the yard has room again
   if(u>th&&YOVF.in>th) return full?'part':'ovf';
@@ -5482,12 +5496,14 @@ function ovfFix(){
   const go=id=>()=>{openSheet('bld',id);if(typeof focusLot==='function') focusLot(id,true);if(typeof advPing==='function') advPing(id);};
   const gp=()=>{openSheet('power');if(typeof focusLot==='function') focusLot('power',true);};
   if(!ch.lvl&&bldUnlocked('chipper')) return {btn:'🔨 Chipper',label:'🔨 Build the Wood Chipper',short:'build the Wood Chipper: overflow logs become chips',open:go('chipper')};
+  if(typeof yardSellOn==='function'&&!yardSellOn()) return {btn:'🪙 Scrap',label:'🪙 Turn on scrap sale',short:'turn on the Log Yard scrap sale: overflow logs are sold cheaply',open:()=>{openSheet('crew');if(typeof focusLot==='function') focusLot('yard',true);}};   // v2.64
   if(ch.lvl&&!ovfChipOk()) return {btn:'🌀 Chipper',label:'🌀 Check the Wood Chipper',short:'the Wood Chipper is stopped: overflow logs need it running',open:go('chipper')};
   if(!pwOk&&typeof pwUnlocked==='function'&&pwUnlocked()) return {btn:'⚡ Power',label:'⚡ Build the Power Plant',short:'build the Power Plant: it burns overflow logs as fuel',open:gp};
   if(pwOk&&(S.power.on===false||pwLogMode()==='off')) return {btn:'⚡ Log fuel',label:'⚡ Allow log fuel',short:'the Power Plant has log fuel off: turn it on to burn overflow logs',open:gp};
   if(ch.lvl) return {btn:'⬆ Chipper',label:'⬆ Upgrade the Wood Chipper',short:'upgrade the Wood Chipper: a bigger chute takes more overflow',open:go('chipper')};
+  if(typeof yardSellOn==='function'&&yardSellOn()&&yardScrapCapS>0) return {btn:'⬆ Sawmill',label:'⬆ Upgrade Phase-1 mills',short:'the scrap buyer only takes half of what your mills use: upgrade the Sawmill or the Log Yard',open:go('sawmill')};   // v2.64
   return {btn:'⬆ Sawmill',label:'⬆ Upgrade Phase-1 mills',short:'upgrade the Sawmill: logs can\'t be sold',open:go('sawmill')};}
-function ovfSplitTxt(sep){const a=[];if(YOVF.chip>1e-6) a.push(`🌀 Chipper ${fr(YOVF.chip)}/s`);if(YOVF.pow>1e-6) a.push(`⚡ Power ${fr(YOVF.pow)}/s`);return a.join(sep||' · ');}
+function ovfSplitTxt(sep){const a=[];if(YOVF.chip>1e-6) a.push(`🌀 Chipper ${fr(YOVF.chip)}/s`);if(YOVF.pow>1e-6) a.push(`⚡ Power ${fr(YOVF.pow)}/s`);if(YOVF.sell>1e-6) a.push(`🪙 Scrap ${fr(YOVF.sell)}/s`);return a.join(sep||' · ');}
 /* HUD log chip: [text, class, title] */
 function ovfHud(){const st=ovfState();
   if(st==='ovf'||st==='part') return [`↪ ${fr(ovfUsed())}/s`,st==='part'?'yardovf part':'yardovf',`Log Yard full: overflow logs go on to ${ovfSplitTxt(' and ')}${st==='part'?`. ${fr(YOVF.w)}/s find no use, so some collectors idle`:'. Collectors keep working'}`];
@@ -5517,6 +5533,108 @@ function ovfFrame(dt){
   const to=[];if(YOVF.chip>1e-6&&LOTS.chipper) to.push(['chipper',`↪ 🪵→🍂 +${fmt(YOVF.chips)}/s`]);if(YOVF.pow>1e-6) to.push(['power',`↪ 🪵→⚡ ${fmt(YOVF.pow)}/s`]);if(!to.length) return;
   const [id,txt]=to[(ovfFrame.n=(ovfFrame.n||0)+1)%to.length],p=id==='power'?P(PWZ.ci,PWZ.cj,70):P(LOTS.chipper.ci,LOTS.chipper.cj,(LOTS.chipper.H||44)+26);
   scene.floats.push({x:p[0],y:p[1],text:txt,t:0,dur:2.2,col:'#bff3e6',sm:true});}
+/* ===================== v2.64 LOG YARD STORAGE =====================
+   The Log Yard used to hold 3 minutes of the collectors' output, so it filled almost at once and the crews stood idle.
+   - Base: the yard holds YARD_SEC (10 min) of the collectors' potential output, never less than 600 × forest value logs.
+   - Upgrades: S.yard.lvl 0..YARD_MAX, each level +YARD_STEP of that (Lv 10 = 60 min). Prices follow forest value
+     (YARD_COST0 × YARD_GROW^L × cs()) and at least YARD_INC_SEC × YARD_GROW^L seconds of income. Rebuilt each run.
+   - Scrap sale: logs that neither the Wood Chipper's chute nor the Power Plant take are sold as scrap at YARD_SCRAP of a log's
+     price, so the collectors keep working. Logs stay unsellable on the Market (canSell('logs') is false); this is a
+     separate, cheap outlet. The scrap buyer takes at most YARD_SCRAP_CAP × the logs the mills use, so hiring collectors far
+     beyond what the mills can saw still idles them (the gain stays bounded). S.yard.sell turns it off (the pre-v2.64
+     behaviour: collectors idle). */
+const YARD_SEC=600, YARD_STEP=.5, YARD_MAX=10, YARD_COST0=2000, YARD_GROW=4, YARD_INC_SEC=20, YARD_SCRAP=.3, YARD_SCRAP_CAP=.5;
+let yardScrapCapS=0;   // last tick's scrap limit per second (UI)
+function yardState(){let y=S.yard;if(!y||typeof y!=='object'||Array.isArray(y)) y=S.yard={lvl:0,sell:true,sold:0,earned:0};return y;}
+function yardNorm(s){const y=s.yard&&typeof s.yard==='object'&&!Array.isArray(s.yard)?s.yard:{};
+  s.yard={lvl:Math.max(0,Math.min(YARD_MAX,Math.floor(+y.lvl||0))),sell:y.sell!==false,sold:isFinite(y.sold)&&y.sold>0?+y.sold:0,earned:isFinite(y.earned)&&y.earned>0?+y.earned:0};return s.yard;}
+function yardLvl(){return yardState().lvl;}
+function yardMul(l){return 1+YARD_STEP*(l===undefined?yardLvl():l);}
+function yardSecs(l){return YARD_SEC*yardMul(l);}
+function yardCost(l){l=l===undefined?yardLvl():l;if(l>=YARD_MAX) return Infinity;const g=Math.pow(YARD_GROW,l);return Math.max(YARD_COST0*cs()*g,YARD_INC_SEC*g*(coinRate||0));}
+function buyYard(){const y=yardState(),c=yardCost();if(!(c<Infinity)||S.coins+1e-9<c) return false;S.coins-=c;y.lvl++;
+  if(typeof sfx==='function') sfx('buy');if(typeof haptic==='function') haptic(8);
+  if(typeof toast==='function') toast(`🪵 Log Yard Lv <b>${y.lvl}</b>: room for <b>${fmtTime(yardSecs())}</b> of logs.`,2600);
+  if(typeof render==='function') render();return true;}
+function yardSellOn(){return yardState().sell!==false;}
+function yardScrapPrice(){return price('logs')*YARD_SCRAP;}
+// the logs left after the chute and the boiler: sold as scrap (returns [logs sold, coins])
+function yardScrap(n,use,dt){const cap=YARD_SCRAP_CAP*Math.max(0,use||0);if(dt>0) yardScrapCapS=cap/dt;n=Math.min(n,cap);if(!(n>1e-12)||!yardSellOn()) return [0,0];const y=yardState(),c=n*yardScrapPrice();y.sold+=n;y.earned+=c;return [n,c];}
+/* ---------- UI: the Log Yard card on the Crew sheet ---------- */
+let yardSig='';
+function updateYard(){
+  if(typeof curSheet!=='undefined'&&curSheet!=='crew') return;const box=$('yardBox');if(!box) return;
+  const y=yardState(),cap=logCap(),c=yardCost(),max=y.lvl>=YARD_MAX,f=Math.min(1,S.res.logs/Math.max(1e-9,cap)),lr=logRatePot();
+  const sig=y.lvl+'|'+y.sell+'|'+max;
+  if(sig!==yardSig){yardSig=sig;
+    box.innerHTML=`<div class="card yard-card"><div class="ic">🪵</div><div><div class="nm">Log Yard <span class="cnt">Lv ${y.lvl}/${YARD_MAX}</span></div><div class="ds" id="yardDs"></div><div class="pbar"><i id="yardBar"></i></div></div>
+      <button class="btn buy" id="yardBuy"></button></div>
+      <label class="yard-sell"><input type="checkbox" id="yardSell" ${y.sell?'checked':''}> 🪙 Sell overflow logs as scrap (${Math.round(YARD_SCRAP*100)}% of a log's price). The buyer takes up to ${Math.round(YARD_SCRAP_CAP*100)}% of what your mills use</label>`;
+    $('yardBuy').onclick=()=>buyYard();
+    $('yardSell').onchange=e=>{yardState().sell=!!e.target.checked;yardSig='';if(typeof render==='function') render();};}
+  const ds=$('yardDs'),t=`${fmt(S.res.logs)} / ${fmt(cap)} logs · holds ${fmtTime(yardSecs())} of output${lr>0?` · full in ${fmtTime(Math.max(0,(cap-S.res.logs)/Math.max(1e-9,lr-(rates.logs?rates.logs.c:0))))}`:''}${y.sell&&yardScrapCapS>0?` · scrap ≤ ${fr(yardScrapCapS)}/s`:''}${y.sold>0?` · scrap sold 🪙${fmt(y.earned)}`:''}`;
+  if(ds&&ds._t!==t){ds.textContent=t;ds._t=t;}
+  const bar=$('yardBar');if(bar) bar.style.width=(f*100).toFixed(1)+'%';
+  const b=$('yardBuy');if(b){const h=max?'Max':costBtnHtml(`⬆ +${fmtTime(YARD_SEC*YARD_STEP)}`,c);if(b._h!==h){b.innerHTML=h;b._h=h;}b.disabled=max||S.coins+1e-9<c;}
+}
+/* ===================== v2.64 BUILDING FLOW TAB =====================
+   A third tab on the building sheet (📋 Overview | 📊 Flow | 🛠 Workstations), for every built building:
+   - Inputs: per good, what the building wants at full speed, what it gets now, the stock, and who makes it (each supplier
+     with its own status and a button that opens its sheet; logs point at the Log Yard / Crew sheet).
+   - Outputs: per good, what it makes, and where it goes this second: the next buildings (their use), client orders,
+     contracts and village requests that ask for it, the Market (auto-sell) and the stock, with a Keep stock switch.
+   - Money: what the building earns per second, what the bottleneck costs, and the next level (cost, speed gain, extra
+     earnings and payback time). Read-only except the buttons; it rebuilds its rows at most every BF_DT s. */
+const BF_DT=.5;
+let bfT=0, bfId='';
+function bfSuppliers(k){return BUILDINGS.filter(b=>b.out[k]&&S.buildings[b.id].lvl>0);}
+function bfUsers(k,self){return BUILDINGS.filter(b=>b.inp[k]&&b.id!==self&&S.buildings[b.id].lvl>0);}
+function bfUse(b,k){const st=S.buildings[b.id],bs=bstat[b.id];if(!st.lvl||!st.on||!bs) return 0;return b.inp[k]*(bs.speed||0)*(bs.f||0)*bInMult(b.id);}
+function bfMade(b,k){const bs=bstat[b.id];if(!bs) return 0;return (b.out[k]||0)*(k==='bark'?1:chainYield(b.id))*(bs.speed||0)*(bs.f||0);}
+function bfChip(id){const s=statusOf(BMAP[id]);return `<span class="chip ${s.cls}">${Math.round(s.f*100)}%</span>`;}
+function bfGo(id,txt){return `<button class="bf-go" data-bfgo="${id}">${txt||BMAP[id].name} →</button>`;}
+function bfTakers(k){const a=[],O=S.orders;
+  if(O&&O.acts) for(const o of O.acts) if(o.item===k) a.push(`${o.ch!==undefined?'🔗':'📋'} ${o.client} <small>${fmt(o.got)}/${fmt(o.amt)}</small>`);
+  if(S.daily&&S.daily.active) for(const o of S.daily.active) if(o.item===k) a.push(`📅 Daily <small>${fmt(o.got)}/${fmt(o.amt)}</small>`);
+  const sc=S.seas&&S.seas.st==='run'&&S.seas.c;if(sc) for(const l of sc.lines) if(l.item===k&&l.got<l.amt) a.push(`${sc.e} ${sc.n} <small>${fmt(l.got)}/${fmt(l.amt)}</small>`);
+  if(S.vil&&S.vil.req) for(const r of S.vil.req) if(r.item===k) a.push(`🏘️ ${r.who} <small>${fmt(r.got)}/${fmt(r.amt)}</small>`);
+  return a;}
+function bfNext(b){const st=S.buildings[b.id];if(!st.lvl) return null;const sp0=bSpeed(b.id);st.lvl++;let sp1;try{sp1=bSpeed(b.id);}finally{st.lvl--;}
+  const cost=bulkCost(b.cost,b.scale,st.lvl,1),m=typeof bMargin==='function'?bMargin(b.id):0,gain=sp0>0?m*(sp1/sp0-1):0;
+  return {cost,spd:sp0>0?sp1/sp0-1:0,gain,pay:gain>1e-9?cost/gain:Infinity,wait:S.coins>=cost?0:(coinRate>1e-9?(cost-S.coins)/coinRate:Infinity)};}
+function bfHtml(b){
+  const st=S.buildings[b.id],bs=bstat[b.id]||{},sp=bs.speed||0,f=st.on?bs.f||0:0;let h='';
+  const ins=Object.keys(b.inp);
+  if(ins.length){h+=`<h4>⬇ Inputs</h4>`;
+    for(const k of ins){const R=RMAP[k],want=b.inp[k]*sp*bInMult(b.id),got=want*f,short=bs.lim===k&&f<.95,sup=bfSuppliers(k);
+      const src=k==='logs'?`<div class="bf-src">🪵 Log Yard <small>${fr(logRate())}/s in · ${fmt(S.res.logs)} stored</small>${bfGo('crew','Crew')}</div>`
+        :sup.length?sup.map(s=>`<div class="bf-src">${bfChip(s.id)} ${s.name} <small>makes ${fr(bfMade(s,k))}/s</small>${bfGo(s.id)}</div>`).join('')
+        :`<div class="bf-src off">Nothing makes ${R.name.toLowerCase()} yet${BUILDINGS.find(x=>x.out[k])?' '+bfGo(BUILDINGS.find(x=>x.out[k]).id,'Build '+BUILDINGS.find(x=>x.out[k]).name):''}</div>`;
+      h+=`<div class="bf-row${short?' short':''}"><div class="bf-h">${svgIcon(R.svg,20)}<b>${R.name}</b><span>${fr(got)} / ${fr(want)}/s</span></div>
+        <div class="bar"><i style="width:${want>0?Math.min(100,got/want*100).toFixed(0):0}%"></i></div><small class="bf-st">${fmt(S.res[k])} in stock${short?` · ⏳ this building waits on ${R.name.toLowerCase()}`:''}</small>${src}</div>`;}}
+  const outs=Object.keys(b.out);
+  if(outs.length){h+=`<h4>⬆ Outputs</h4>`;
+    for(const k of outs){const R=RMAP[k],made=bfMade(b,k),use=bfUsers(k,b.id),rt=rates[k]||{s:0},cap=stockCaps()[k],tk=bfTakers(k);
+      const dest=use.map(u=>`<div class="bf-src">${bfChip(u.id)} ${u.name} <small>uses ${fr(bfUse(u,k))}/s</small>${bfGo(u.id)}</div>`).join('')
+        +tk.map(t=>`<div class="bf-src">${t}</div>`).join('')
+        +(canSell(k)?`<div class="bf-src">🛒 Market <small>${S.autosell[k]?`auto-sell ${fr(rt.s)}/s · 🪙${fmt(typeof marketPrice==='function'?marketPrice(k):price(k),2)} each`:'auto-sell off (kept in stock)'}</small><label class="sw"><input type="checkbox" data-bfsell="${k}" ${S.autosell[k]?'checked':''}><span class="tr"></span></label></div>`:'');
+      h+=`<div class="bf-row"><div class="bf-h">${svgIcon(R.svg,20)}<b>${R.name}</b><span>+${fr(made)}/s</span></div>
+        <small class="bf-st">${fmt(S.res[k])}${cap<Infinity?' / '+fmt(cap):''} in stock${bs.full===k?' · ⛔ store full':''}</small>${dest||'<div class="bf-src off">Nothing uses it yet</div>'}</div>`;}}
+  const m=typeof bMargin==='function'?bMargin(b.id):0,lost=typeof advLost==='function'?advLost(b.id,f):0,nx=bfNext(b);
+  h+=`<h4>🪙 Money</h4><div class="kv"><div>Earns now</div><div>🪙${fmt(m)}/s</div>${lost>1e-6?`<div>Lost to the bottleneck</div><div class="neg">🪙${fmt(lost)}/s</div>`:''}`;
+  if(nx) h+=`<div>Next level</div><div>🪙${fmt(nx.cost)}${nx.wait>0?` · ${nx.wait<Infinity?'in '+fmtTime(nx.wait):'—'}`:' · ready'}</div><div>Speed</div><div>+${(nx.spd*100).toFixed(1)}%</div><div>Extra earnings</div><div>+🪙${fmt(nx.gain)}/s</div><div>Pays back in</div><div>${nx.pay<Infinity?fmtTime(nx.pay):'—'}</div>`;
+  h+=`</div>`;
+  return h;
+}
+function bfUpdate(b){
+  const W=$('bpFl');if(!W) return;const st=S.buildings[b.id];
+  if(!st.lvl||bpTabSel!=='fl'){W.classList.add('hidden');return;}
+  W.classList.remove('hidden');
+  const now=S.time;if(bfId===b.id&&Math.abs(now-bfT)<BF_DT&&W._h) return;bfT=now;bfId=b.id;
+  const h=bfHtml(b);if(W._h===h) return;W.innerHTML=h;W._h=h;
+  W.querySelectorAll('[data-bfgo]').forEach(g=>g.onclick=()=>{const id=g.dataset.bfgo;if(id==='crew'){openSheet('crew');if(typeof focusLot==='function') focusLot('yard',true);return;}openSheet('bld',id);if(typeof bpTab==='function') bpTab('fl');if(typeof focusLot==='function') focusLot(id,true);});
+  W.querySelectorAll('[data-bfsell]').forEach(c=>c.onchange=()=>{S.autosell[c.dataset.bfsell]=!!c.checked;W._h='';if(typeof render==='function') render();});
+}
 /* ===================== v2.17 LINE SPECIALISATIONS =====================
    From Lv 50 (★3) every production building can run one of three specialised lines:
      ⚡ High-speed line: more items per second, but each item takes a little more input
@@ -5975,7 +6093,16 @@ function shadowAt(ctx,i,j,rx,ry,a){const [x,y]=P(i,j,0);ctx.fillStyle=`rgba(30,4
 
 /* ---------------- world layout ---------------- */
 const ROWC=[9,14,19,24];
-function mkLot(id,c,side){return side==='L'?{id,ci:c-3,cj:c+3,side,face:'I'}:{id,ci:c+3,cj:c-3,side,face:'J'};}
+/* v2.64 room to play: the rows of Phases I and II sit 7 tiles apart (was 5). Every layout number below is still written in the
+   old v2.63 lane coordinate u (rows at u 18, 28 … 68); lsU() moves it to the new one (rows at u 18, 32 … 88). Inside a row
+   (±LS_H of its centre) a point keeps its offset, so buildings and their racks keep their shape; the gap between two rows
+   stretches from 3 to 7. lsInv() is the reverse (ground zones are tested in old coordinates). lsP() moves an (i,j) point. */
+const LS_OLD=[18,28,38,48,58,68], LS_NEW=[18,32,46,60,74,88], LS_H=3.5;
+function lsMap(u,A,B){if(u<=A[0]+LS_H) return u;for(let k=0;k<A.length-1;k++){const a=A[k]+LS_H,b=A[k+1]-LS_H;if(u<=a) return B[k]+(u-A[k]);if(u<=b) return B[k]+LS_H+(u-a)*(B[k+1]-B[k]-2*LS_H)/(b-a);}return B[B.length-1]+(u-A[A.length-1]);}
+function lsU(u){return lsMap(u,LS_OLD,LS_NEW);}
+function lsInv(u){return lsMap(u,LS_NEW,LS_OLD);}
+function lsP(i,j){const u=i+j,d=lsU(u)-u;return [i+d/2,j+d/2];}
+function mkLot(id,c,side){c=lsU(2*c)/2;return side==='L'?{id,ci:c-3,cj:c+3,side,face:'I'}:{id,ci:c+3,cj:c-3,side,face:'J'};}
 // v2.20 factory tiers: right side (R) = phase 1, logs only · left side (L) = phase 2, fed by phase 1 · Premium Area = phase 3
 // v2.27 layout: every tier is a column that runs down the screen in production-chain / unlock order, and new buildings are
 // added at the bottom of their column. Phase I: Sawmill → Chipper → Kiln → Veneer Peeler (moved from above the Sawmill to the
@@ -5987,22 +6114,27 @@ const LOTS={sawmill:mkLot('sawmill',9,'R'),chipper:mkLot('chipper',14,'R'),kiln:
   panelpress:mkLot('panelpress',34,'L')};   // v2.33: the Veneer Panel Press at the bottom of Phase 2, past the south gate road (the lane runs on to it)
 // v2.21.1 Phase 3 row: the Premium Area is its own fenced row beyond Phase 2 (left of the lane), parallel to rows I and II.
 // The row is a band in lane coordinates u=i+j (along the lane) / v=i-j (across it): rows I (v=+6), II (v=-6), III (v=-17.6).
-const PROW={u0:17.0,u1:72,v0:-21.8,v1:-12.6,vl:-17.6,va:-13.95};   // v2.28: u1 57 → 64 (sixth slot) · v2.33: → 72 (Decor Studio + the Panel Press gate)
+const PROW={u0:17.0,u1:93,v0:-31.2,v1:-12.6,vl:-17.6,va:-13.95,vb:-26.4};   // v2.64: two staggered columns (A at vl, B at vb), as long as rows I and II   // v2.28: u1 57 → 64 (sixth slot) · v2.33: → 72 (Decor Studio + the Panel Press gate)
 function uvIJ(u,v){return [(u+v)/2,(u-v)/2];}
 function inPremRow(i,j,pad){pad=pad||0;const u=i+j,v=i-j;return u>=PROW.u0-pad&&u<PROW.u1+pad&&v>=PROW.v0-pad&&v<PROW.v1+pad;}
 // PREM stays an i/j bounding box of the row (centre + extents) for callers that only need "roughly where"
 const PREM=(()=>{const c=[uvIJ(PROW.u0,PROW.v0),uvIJ(PROW.u1,PROW.v0),uvIJ(PROW.u1,PROW.v1),uvIJ(PROW.u0,PROW.v1)];
   return {i0:Math.min(...c.map(p=>p[0])),i1:Math.max(...c.map(p=>p[0])),j0:Math.min(...c.map(p=>p[1])),j1:Math.max(...c.map(p=>p[1])),
     ci:uvIJ((PROW.u0+PROW.u1)/2,PROW.vl)[0],cj:uvIJ((PROW.u0+PROW.u1)/2,PROW.vl)[1],corners:c};})();
-function mkPLot(id,u,bs0){const [ci,cj]=uvIJ(u,PROW.vl);return {id,ci,cj,u,side:'P',face:'I',prem:true,bs0:bs0||2.45};}
+function mkPLot(id,u,bs0,col){const [ci,cj]=uvIJ(u,col==='B'?PROW.vb:PROW.vl);return {id,ci,cj,u,col:col||'A',side:'P',face:'I',prem:true,bs0:bs0||2.45};}
 // unlock order runs down the row, like rows I and II: gift box → parquet → stationery → cabinets → showroom
-Object.assign(LOTS,{atelier:mkPLot('atelier',20.3),parquet:mkPLot('parquet',27.2),stationer:mkPLot('stationer',34.1),
-  cabinetry:mkPLot('cabinetry',41.0),showroom:mkPLot('showroom',48.4,2.75),framer:mkPLot('framer',55.6,2.6),
-  decorstudio:mkPLot('decorstudio',63.4,2.6)});   // v2.33
-const PDOCK=(()=>{const [ci,cj]=uvIJ(75.5,-18.6);return {id:'pdock',ci,cj};})();   // premium dock just past the south end of row III (v2.28: u 60.5 → 67.5 · v2.33: → 75.5)
-const PROAD_J=48.7;          // access road from the highway to the premium dock (runs along i; v2.28: 41.2 → 44.7 · v2.33: → 48.7)
+// v2.64: column A (by the aisle) at u 22 · 43 · 64 · 85, column B (west) in A's gaps at u 32.5 · 53.5 · 74.5, so a forklift reaches
+// a B workshop straight across through the gap. The unlock order zigzags A, B, A, B … down the row.
+const PSLOT_A=[22,43,64,85], PSLOT_B=[32.5,53.5,74.5];
+const PSLOT_MID=[...PSLOT_A,...PSLOT_B].sort((a,b)=>a-b).map((u,k,L)=>k?(u+L[k-1])/2:null).filter(x=>x!==null);   // lamp posts between the slots
+Object.assign(LOTS,{atelier:mkPLot('atelier',PSLOT_A[0]),parquet:mkPLot('parquet',PSLOT_B[0],0,'B'),stationer:mkPLot('stationer',PSLOT_A[1]),
+  cabinetry:mkPLot('cabinetry',PSLOT_B[1],0,'B'),showroom:mkPLot('showroom',PSLOT_A[2],2.75),framer:mkPLot('framer',PSLOT_B[2],2.6,'B'),
+  decorstudio:mkPLot('decorstudio',PSLOT_A[3],2.6)});   // v2.33
+const PDOCK=(()=>{const [ci,cj]=uvIJ(PROW.u1+3.5,-18.6);return {id:'pdock',ci,cj};})();   // v2.64: follows the end of the row   // premium dock just past the south end of row III (v2.28: u 60.5 → 67.5 · v2.33: → 75.5)
+const PROAD_J=PDOCK.cj+1.65;          // access road from the highway to the premium dock (runs along i; v2.28: 41.2 → 44.7 · v2.33: → 48.7)
 // Phase 2 → Phase 3 forklift gates: one per phase-2 building, opposite its outbound rack
 const PGATES={carpentry:20.7,pellet:30.7,paper:40.7,furniture:50.7,glulam:60.7,panelpress:70.7};
+for(const k in PGATES) PGATES[k]=lsU(PGATES[k]);   // v2.64: opposite the Phase II rack of the moved row
 // v2.27: the Shipping dock left the bottom of the Phase I column for the helper strip on the right, by the highway (j 21 → 15);
 // its forklifts use the aisle between the Kiln and the Peeler. dk() moves the old dock-relative points with it.
 const YARD={id:'yard',ci:4,cj:4,face:'I'}, DOCK={id:'dock',ci:27,cj:15,side:'R',face:'J'};
@@ -6018,7 +6150,7 @@ const ROAD_I=30.9;           // asphalt road centre line north of the bend (runs
    It now runs along j down to the river bridge (j 19), turns straight down the screen (along u, v = 12) past the new south end of
    the yard, and turns back along j at i 41 (j 29). Lane lines keep a constant lateral offset `o` (in i units on the j-runs; ×0.894
    in v on the diagonal, so the road keeps its width on screen). hw*() give points on a line of the road; hwOff() the reverse. */
-const HWY={i0:31,ja:19,d:10,k:.894};
+const HWY={i0:31,ja:19,d:20,k:.894};   // v2.64: the diagonal runs on past the longer yard (d 10 → 20); the south run is at i 51
 function hwJ1(o){return HWY.ja+(1-HWY.k)*o;}            // first corner (end of the north run) for offset o
 function hwJ2(o){return HWY.ja+HWY.d+(1-HWY.k)*o;}      // second corner (start of the south run)
 function hwI(j,o){o=o||0;if(j<=hwJ1(o)) return HWY.i0+o;if(j>=hwJ2(o)) return HWY.i0+HWY.d+o;return j+(HWY.i0-HWY.ja)+HWY.k*o;}
@@ -6033,7 +6165,7 @@ function hwAt(o,j0,d){const q=hwSeg(o,j0,j0+400);for(let k=1;k<q.length;k++){con
   if(d<=L||k===q.length-1){const t=Math.min(1,d/L);return {i:a[0]+(b[0]-a[0])*t,j:a[1]+(b[1]-a[1])*t,yaw:Math.atan2(b[1]-a[1],b[0]-a[0])};}d-=L;}}
 function hwN(j){return hwI(j,-.65);}   // northbound lane
 function hwS(j){return hwI(j,.45);}    // southbound lane
-const SGATE_J=32;            // v2.28 south gate: access road from the south end of the lane to the highway (runs along i)
+const SGATE_J=42, SGATE_I=41.6;   // v2.28 south gate: access road from the south end of the lane to the highway (runs along i). v2.64: j 32 → 42 (the lane is longer), starts at i SGATE_I
 const DIRT_J=8;              // dirt log road centre (runs along i)
 const RCOL={panels:'#a8703e',decor:'#5a3a2a',beams:'#c48d4f',glulam:'#e2b877',houses:'#b8542e',logs:'#9a6234',planks:'#e0b071',veneer:'#ecd3a2',bark:'#5e3c22',chips:'#d2a35e',charcoal:'#3a3634',chairs:'#b0703c',pellets:'#8a5a34',paper:'#f6f3ea',furniture:'#d0764e',
   giftbox:'#2a2a30',flooring:'#8a5428',stationery:'#1f3a5a',cabinets:'#4a2c1c',luxfurn:'#6a1f3a'};
@@ -6052,20 +6184,21 @@ function convOf(L){const b=lotBox(L);
   if(L.face==='I'){const j=b.j0+b.bs*.74;return {axis:'i',a0:b.i1,a1:j-2.35,k:j,end:[j-2.0,j]};}
   const i=b.i0+b.bs*.74;return {axis:'j',a0:b.j1,a1:i-2.35,k:i,end:[i,i-2.0]};}
 function lanePt(p,off){const u=p[0]+p[1];return [(u+off)/2,(u-off)/2];}
+const DOCK_AISLE=(LS_NEW[1]+LS_NEW[2])/2;   // v2.64: lane u of the aisle the dock forklifts cross (between the Chipper and Kiln rows)
 function dockDrop(){const b=lotBox(DOCK);return [b.i0+b.bs*.3,b.j1+.42];}
 
 /* ground zones */
 // v2.28: the yard runs on to u 66 (Beam Saw / Glulam Plant row), keeping a verge to the bent highway on the east side
 // v2.33: past the south gate road the Phase 2 half of the yard (and the lane) runs on to u 72 for the Veneer Panel Press
-function yardTile(i,j){const v=i-j,u=i+j+1;if(hStrip(i+.5,j+.5)) return true;if(u>=50&&v>9.5) return false;
+function yardTile(i,j){const v=i-j,uN=i+j+1,u=lsInv(uN);if(hStrip(i+.5,j+.5)) return true;if(uN>=50&&v>9.5) return false;   // v2.64: the rows are tested in old u (lsInv), the verge to the highway in new u
   if(u>66) return u<=74&&v>=-11&&v<=2&&!(u>=73&&(v<=-9||v>=1));
   return Math.abs(v)<=11&&u>=5&&u<=66&&!(u<=6&&Math.abs(v)>=9)&&!(u>=65&&v>=9);}
-function laneTile(i,j){const v=i-j,u=i+j+1;return Math.abs(v)<=2&&u>=12&&u<=71;}
-function sGate(i,j){return j>=SGATE_J-.7&&j<SGATE_J+.7&&i>=31.6&&i<hwI(SGATE_J,-1);}   // v2.28 south gate road
+function laneTile(i,j){const v=i-j,u=lsInv(i+j+1);return Math.abs(v)<=2&&u>=12&&u<=71;}
+function sGate(i,j){return j>=SGATE_J-.7&&j<SGATE_J+.7&&i>=SGATE_I&&i<hwI(SGATE_J,-1);}   // v2.28 south gate road
 function inFactory(u,v){const i=(u+v)/2,j=(u-v)/2;return yardTile(Math.floor(i),Math.floor(j));}
 function premApron(i,j){ // dock apron + access road + spur (paved, no grass/trees)
   if(j>=PROAD_J-.75&&j<PROAD_J+.75&&i>=PDOCK.ci-1&&i<hwI(PROAD_J,-1)) return true;
-  const u=i+j,v=i-j; if(u>=PROW.u1&&u<79.2&&v>=-21.8&&v<-12.6) return true;
+  const u=i+j,v=i-j; if(u>=PROW.u1&&u<PROW.u1+7.2&&v>=-21.8&&v<-12.6) return true;
   if(u>=PROW.u0&&u<PROW.u1&&v>=-12.6&&v<-11.2) return true;   // II → III transfer lane
   return i>=PDOCK.ci-1&&i<PDOCK.ci+4.2&&j>=PDOCK.cj-2&&j<PROAD_J;}
 function zoneAt(i,j){
@@ -6087,11 +6220,11 @@ function isForestPt(i,j){
   if(zoneAt(i,j)!=='grass') return false;
   {const o=hwOff(i,j);if(o>=-3.4&&o<3.6) return false;}   // v2.28: highway verge follows the bend
   if(j>=4.8&&j<11.2&&i<7.5) return false;
-  if(Math.abs(v)<=13&&u>=1&&u<=67.5) return false;
-  if(v>=-13&&v<=4&&u>=67&&u<=76) return false;   // v2.33 Panel Press yard
-  if(j>=SGATE_J-1.6&&j<SGATE_J+1.6&&i>=30&&i<42) return false;   // v2.28 south gate
+  {const uo=lsInv(u);if(Math.abs(v)<=13&&uo>=1&&uo<=67.5) return false;
+  if(v>=-13&&v<=4&&uo>=67&&uo<=76) return false;}   // v2.33 Panel Press yard (v2.64: in old u)
+  if(j>=SGATE_J-1.6&&j<SGATE_J+1.6&&i>=SGATE_I-1.6&&i<hwI(SGATE_J,-1)+1) return false;   // v2.28 south gate
   if(v>=HSTRIP.v0-1&&v<HSTRIP.v1+1.2&&u>=HSTRIP.u0-1.5&&u<HSTRIP.u1+1&&i<30) return false;   // v2.27 helper strip
-  if(v>=-23.4&&v<=-11&&u>=16&&u<=81) return false;   // v2.21.1: clearing round the Phase 3 row
+  if(v>=PROW.v0-1.6&&v<=-11&&u>=16&&u<=PROW.u1+9) return false;   // v2.21.1: clearing round the Phase 3 row
   if(i>=13.8&&i<20&&j>=-1.8&&j<3.9) return false;
   if(i>=31.4&&i<41&&j>=11&&j<17.6) return false;
   if(i>=6.2&&i<10.6&&j>=-8.4&&j<-4.4) return false;   // v2.7: tree-nursery clearing
@@ -6100,7 +6233,7 @@ function isForestPt(i,j){
   if(typeof townPlot==='function'&&townPlot(i,j)) return false;   // v2.55: the south-gate village verge stays clear of trees
   return true;
 }
-function isLumberZone(i,j){const u=i+j,v=i-j;return (v>=-28&&v<=-22.5&&u>=-3&&u<=36)||(v>=-18&&v<=-12.5&&u>=-3&&u<=15.5)||(u>=-6&&u<=2.6&&Math.abs(v)<=17);}
+function isLumberZone(i,j){const u=i+j,v=i-j;return (v>=-38&&v<=-32.5&&u>=-3&&u<=36)||(v>=-18&&v<=-12.5&&u>=-3&&u<=15.5)||(u>=-6&&u<=2.6&&Math.abs(v)<=17);}
 
 /* ---------------- scene state ---------------- */
 const scene={
@@ -6962,7 +7095,7 @@ function palletStackFancy(ctx,i0,j0,sz,res,step,lvl,full){
    - a tap only fires when the pointer moved less than TAP_SLOP px (touch) and was not a long press
    - smooth eased camera fly-to (flyTo) used by quick-jump chips, the attention button, sheet prev/next and auto-focus */
 const TAP_SLOP={touch:10,pen:8,mouse:5};
-const CAM_WORLD={x0:-1000,x1:1240,y0:-300,y1:1620};   // v2.33: y1 1480 → 1620 (Panel Press, Decor Studio, premium dock further south)   // v2.28: y1 1320 -> 1480 for the south yard (Beam Saw / Glulam row, longer Phase 3 row)
+const CAM_WORLD={x0:-1180,x1:1240,y0:-300,y1:2020};   // v2.64: wider rows and a two-column Phase 3 (x0 −1000 → −1180, y1 1620 → 2020)   // v2.33: y1 1480 → 1620 (Panel Press, Decor Studio, premium dock further south)   // v2.28: y1 1320 -> 1480 for the south yard (Beam Saw / Glulam row, longer Phase 3 row)
    // v2.21.1: x0 -860 -> -1000 (row III + the forest crew beyond it)
    // v2.10: x1 1060 -> 1240 so the power plant (far east) can be framed   // world rect the viewport may show (camera centre is limited from it)
 const GI={ptrs:new Map(),mode:null,start:null,last:null,samples:[],pinch:null,lastTap:null,noTap:false,touchedAt:0,taps:0,pans:0,pinches:0,dbl:0};
@@ -7241,9 +7374,9 @@ function hwPoly(o0,o1){const a=hwSeg(o0,-70,100),b=hwSeg(o1,100,-70);return [...
 function hwLine(ctx,o){const q=hwSeg(o,-70,100);ctx.moveTo(...P(q[0][0],q[0][1]));for(let k=1;k<q.length;k++) ctx.lineTo(...P(q[k][0],q[k][1]));}
 function drawHighway(ctx){
   // south gate: asphalt from the end of the factory lane to the highway
-  {const i1=hwI(SGATE_J,-.95);fillP(ctx,[P(31.6,SGATE_J-.7),P(i1,SGATE_J-.7),P(i1,SGATE_J+.7),P(31.6,SGATE_J+.7)],'#696d74');
-    ctx.strokeStyle='rgba(240,237,228,.85)';ctx.lineWidth=1.6;ctx.beginPath();for(const d of [-.62,.62]){const a=P(31.8,SGATE_J+d),b=P(i1,SGATE_J+d);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.beginPath();for(let j=SGATE_J-.55;j<SGATE_J+.6;j+=.4){const a=P(32.0,j),b=P(32.6,j);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();}
+  {const i1=hwI(SGATE_J,-.95);fillP(ctx,[P(SGATE_I,SGATE_J-.7),P(i1,SGATE_J-.7),P(i1,SGATE_J+.7),P(SGATE_I,SGATE_J+.7)],'#696d74');
+    ctx.strokeStyle='rgba(240,237,228,.85)';ctx.lineWidth=1.6;ctx.beginPath();for(const d of [-.62,.62]){const a=P(SGATE_I+.2,SGATE_J+d),b=P(i1,SGATE_J+d);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.beginPath();for(let j=SGATE_J-.55;j<SGATE_J+.6;j+=.4){const a=P(SGATE_I+.4,j),b=P(SGATE_I+1,j);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();}
   fillP(ctx,hwPoly(-1,1),'#62666d');
   ctx.strokeStyle='#f0ede4';ctx.lineWidth=2;ctx.beginPath();hwLine(ctx,-.9);hwLine(ctx,.9);ctx.stroke();
   ctx.save();ctx.strokeStyle='#f2c230';ctx.lineWidth=2.4;ctx.setLineDash([11,11]);ctx.beginPath();hwLine(ctx,0);ctx.stroke();ctx.restore();
@@ -8303,10 +8436,10 @@ function mkDockTruck(atDock){const c=DOCK_COLS[Math.floor(Math.random()*DOCK_COL
   const v={kind:'dock',legs:dockTruckLegs(),li:0,s:0,v:0,col:c[0],box:c[1],stripe:c[2],load:0,acc:0,doors:0};
   if(atDock===true){v.li=3;v.load=.3;v.doors=1;} else if(atDock==='q'){v.s=v.legs[0].pa.tot-.01;} return v;}
 /* ---------- forest crew ---------- */
-const LANDINGS={T:{i:-1.05,j:3.95,n:3},L:{i:-.6,j:22.6,n:2}};
+const LANDINGS={T:{i:-1.05,j:3.95,n:3},L:{i:-5.6,j:27.6,n:2}};   // v2.64: the west landing moved 10 tiles out with the wider Phase 3 row
 const CAMP={i:4.3,j:-1.2};
 function zoneTrees(z){scene._zt=scene._zt||{};if(scene._zt[z]) return scene._zt[z];
-  const r=scene.dynTrees.filter(t=>{const u=t.i+t.j,v=t.i-t.j;return z==='T'?(u>=-2.9&&u<=.95&&Math.abs(v)<=10.5):(v>=-26.2&&v<=-22.6&&u>=14&&u<=34);});
+  const r=scene.dynTrees.filter(t=>{const u=t.i+t.j,v=t.i-t.j;return z==='T'?(u>=-2.9&&u<=.95&&Math.abs(v)<=10.5):(v>=-36.2&&v<=-32.6&&u>=14&&u<=34);});
   return scene._zt[z]=r;}
 function workSpot(tr,side){return side==='R'?[tr.i,tr.j-.62]:[tr.i-.62,tr.j];}
 function faceTo(p,di,dj){const sx=di-dj,sy=di+dj;if(Math.abs(sx)>.01)p.fx=sx>=0?1:-1;p.back=sy<-.01;}
@@ -8381,7 +8514,8 @@ function syncEntities(){
 }
 function mkForklift(src,k){
   const from=src?convOf(LOTS[src]).end:LOGPICK, to=dockDrop(), off=k%2?.55:-.55;
-  return {src,res:src?OUT_OF[src]:'logs',p:k*.45,path:fkPath([from,lanePt(from,off),lanePt(to,off),to])};   // v2.30 rounded corners, calm motion
+  const ai=[DOCK_AISLE/2,DOCK_AISLE/2], ae=[to[0]-1.2,to[1]+.15+off*.2];   // v2.64: the rows moved apart, so dock lifts cross in the Chipper–Kiln aisle
+  return {src,res:src?OUT_OF[src]:'logs',p:k*.45,path:fkPath([from,lanePt(from,off),lanePt(ai,off),ae,to])};   // v2.30 rounded corners, calm motion
 }
 function updateEntities(dt){
   const t=scene.t;
@@ -8609,14 +8743,15 @@ function mktPickupOf(bid){
 /* v2.27: vans use the factory lane (in from the highway at the south end of the lane, out the same way) instead of cutting
    across the helper strip on the right or the Phase II/III columns. In on the outer side of the lane, out on the inner side,
    so a van never meets itself; forklifts keep the middle (±0.55). */
-const MKT_LANE_END=63.6;   // v2.28: the lane runs on to the Beam Saw / Glulam row; vans use the south gate road (SGATE_J) to the highway
+const MKT_LANE_END=SGATE_I+SGATE_J;   // v2.64: where the south gate road meets the lane (was 63.6)
+//   // v2.28: the lane runs on to the Beam Saw / Glulam row; vans use the south gate road (SGATE_J) to the highway
 function mktVanLegs(pick, fromEast){
   const [pi,pj]=pick, u=pi+pj, sg=(pi-pj)>=0?1:-1, vin=sg*1.65, vout=sg*1.05, uu=Math.min(u,MKT_LANE_END-2), G=SGATE_J;
   const hold=(v,dt)=>{const sell=coinRate>0.05;v.load=Math.min(1,(v.load||0)+dt*(sell?.7:.12));return v.load<1||v.wait<(sell?1.4:2.4);};
   return [
-    {pa:crPath([[hwN(G+9),G+9],[hwN(G+1.6),G+1.6],[hwN(G)-.9,G+.35],[33.4,G+.35],lpt(MKT_LANE_END,vin),lpt(uu+1.2,vin),[pi,pj]],8),vmax:3.1},
+    {pa:crPath([[hwN(G+9),G+9],[hwN(G+1.6),G+1.6],[hwN(G)-.9,G+.35],[SGATE_I+1.8,G+.35],lpt(MKT_LANE_END,vin),lpt(uu+1.2,vin),[pi,pj]],8),vmax:3.1},
     {pa:densePath([[pi,pj],[pi+.001,pj]]),vmax:.45,hold},
-    {pa:crPath([[pi,pj],lpt(uu+1.6,vout),lpt(MKT_LANE_END,vout),[33.4,G-.35],[hwS(G)-1.2,G-.35],[hwS(G),G+.9],[hwS(58),58]],8),vmax:3.5}
+    {pa:crPath([[pi,pj],lpt(uu+1.6,vout),lpt(MKT_LANE_END,vout),[SGATE_I+1.8,G-.35],[hwS(G)-1.2,G-.35],[hwS(G),G+.9],[hwS(G+26),G+26]],8),vmax:3.5}
   ];
 }
 function mkMktVan(slot){
@@ -8709,7 +8844,8 @@ const TOWN_STAGES=[
   {n:250000,name:'Timber Town',say:'A clock tower looks over the red roofs.'}
 ];
 const TOWN_BONUS=0.025;   // +2.5% per stage, +15% at Timber Town
-const TOWN_ROAD=37.90;    // street centre: east of the lane, west of the cottages
+const TOWN_D=10;          // v2.64: the village moved with the south gate (+10 in i and j). The numbers below are the v2.63 ones plus TOWN_D
+const TOWN_ROAD=37.90+TOWN_D;    // street centre: east of the lane, west of the cottages
 let townHide=false;
 let _twPcs=null, _twLooks=null;
 
@@ -8788,7 +8924,7 @@ function townStage(){
 }
 function townBest(){townStage();const t=S.town;return t&&isFinite(t.best)?t.best:0;}
 function townMade(){return townState().made;}
-function townMult(){return 1+Math.min(0.15,townStage()*TOWN_BONUS);}
+function townMult(){return 1+Math.min(0.15,townStage()*TOWN_BONUS)+(typeof vilMktBonus==='function'?vilMktBonus():0);}   // v2.64: + Market Hall
 function townPct(){return townStage()*TOWN_BONUS*100;}
 function townPctLabel(){const p=townPct();return (Math.round(p*10)%10)?p.toFixed(1):String(Math.round(p));}
 /* Phase 1–2 goods only. Logs fail canSell, so they never pick up the bonus. */
@@ -8825,11 +8961,11 @@ function townCredit(n,offline){
 }
 
 /* ---------- layout (fixed, grid-aligned, east of the lane and west of the highway) ---------- */
-function townRoadEnd(s){return [33.55,34.35,37.15,41.7,41.7,43.05,44.35][s]||33.55;}
+function townRoadEnd(s){return ([33.55,34.35,37.15,41.7,41.7,43.05,44.35][s]||33.55)+TOWN_D;}
 function townMakePieces(){
   const P=[];
   const add=o=>P.push(o);
-  for(let j=32.78;j<44.2;j+=0.68) add({kind:'path',st:0,i:TOWN_ROAD,j:j+.34,wi:.32,wj:.70});
+  for(let j=32.78;j<44.2;j+=0.68) add({kind:'path',st:0,i:TOWN_ROAD-TOWN_D,j:j+.34,wi:.32,wj:.70});
   for(let i=37.04;i<37.76;i+=.40) add({kind:'path',st:4,i:i+.20,j:34.48,wi:.42,wj:.22});
   add({kind:'stake',st:0,i:38.62,j:33.18,wi:.08,wj:.08});
   add({kind:'stake',st:0,i:39.18,j:33.18,wi:.08,wj:.08});
@@ -8849,6 +8985,7 @@ function townMakePieces(){
   add({kind:'stall',st:4,i:37.30,j:34.98,wi:.44,wj:.36,v:1});
   add({kind:'tree',st:5,i:37.28,j:42.15,wi:.34,wj:.34,v:0});
   add({kind:'church',st:6,i:38.95,j:43.58,wi:1.12,wj:1.02,chim:1});
+  for(const q of P){q.i+=TOWN_D;q.j+=TOWN_D;}   // v2.64
   return P;
 }
 function townPieces(){return _twPcs||(_twPcs=townMakePieces());}
@@ -8873,11 +9010,11 @@ function townLive(){
 function townAABB(p){return {k:p.kind,st:p.st,solid:p.kind!=='path',i0:p.i-p.wi/2,i1:p.i+p.wi/2,j0:p.j-p.wj/2,j1:p.j+p.wj/2};}
 function townFoot(){return townLive().map(townAABB);}
 /* The whole reserved verge, used so rocks and trees are not born under a later cottage. */
-function townPlot(i,j){return i>=36.15&&i<39.9&&j>=32.55&&j<44.55;}
+function townPlot(i,j){i-=TOWN_D;j-=TOWN_D;return i>=36.15&&i<39.9&&j>=32.55&&j<44.55;}
 function townBounds(pad){
   pad=pad||0; let i0=1e9,j0=1e9,i1=-1e9,j1=-1e9;
   for(const p of townLive()){const b=townAABB(p);i0=Math.min(i0,b.i0);i1=Math.max(i1,b.i1);j0=Math.min(j0,b.j0);j1=Math.max(j1,b.j1);}
-  if(!(i0<i1)){i0=37.6;i1=39.4;j0=32.8;j1=34.2;}
+  if(!(i0<i1)){i0=37.6+TOWN_D;i1=39.4+TOWN_D;j0=32.8+TOWN_D;j1=34.2+TOWN_D;}
   return {i0:i0-pad,j0:j0-pad*1.35,i1:i1+pad*.45,j1:j1+pad*.35};
 }
 function townHitPoly(){
@@ -8885,7 +9022,7 @@ function townHitPoly(){
   return [P(b.i0,b.j0,z),P(b.i1,b.j0,z),P(b.i1,b.j0,0),P(b.i1,b.j1,0),P(b.i0,b.j1,0),P(b.i0,b.j1,z)];
 }
 function townHit(wx,wy){const h=townHitPoly();return pip(h,wx,wy);}
-function townFocusPt(){const s=townStage();return P(38.35, s<2?33.6:s<4?36.4:s<6?38.8:40.2, 12);}
+function townFocusPt(){const s=townStage();return P(38.35+TOWN_D, (s<2?33.6:s<4?36.4:s<6?38.8:40.2)+TOWN_D, 12);}
 function focusTown(){
   if(typeof flyTo!=='function'&&typeof flyToWorld!=='function') return;
   const p=townFocusPt(), c=scene.cam;
@@ -9162,14 +9299,14 @@ function townLooks(){
 function townStops(s){
   const o=[];
   if(s>=4){
-    o.push({j:34.50,i:37.22,fx:-1});
-    o.push({j:35.30,i:37.72,fx:-1});
+    o.push({j:34.50+TOWN_D,i:37.22+TOWN_D,fx:-1});
+    o.push({j:35.30+TOWN_D,i:37.72+TOWN_D,fx:-1});
   }
   if(s>=2){
-    const js=[33.72,35.15,36.62,38.20,39.72,41.22,42.55];
+    const js=[33.72,35.15,36.62,38.20,39.72,41.22,42.55].map(j=>j+TOWN_D);
     const end=townRoadEnd(s);
     const door=js.filter(j=>j+.55<end);
-    if(door.length){const j=door[(s+1)%door.length]; o.push({j:j+.48,i:38.28,fx:1});}
+    if(door.length){const j=door[(s+1)%door.length]; o.push({j:j+.48,i:38.28+TOWN_D,fx:1});}
   }
   return o;
 }
@@ -9179,7 +9316,7 @@ function townExtraFolk(){return scene.w>=700 && !(typeof gfxLow==='function'&&gf
 function townFolk(){
   const s=townStage(); if(s<1||townHide) return [];
   const n=Math.min(townCap(), 1+(s>1?1:0)+(s>3?1:0)+(townExtraFolk()&&s>4?1:0)+(s>5?1:0));
-  const j0=33.15, j1=Math.min(townRoadEnd(s)-.35, 42.7), span=Math.max(.4,j1-j0);
+  const j0=33.15+TOWN_D, j1=Math.min(townRoadEnd(s)-.35, 42.7+TOWN_D), span=Math.max(.4,j1-j0);
   const looks=townLooks(), stops=townStops(s), out=[];
   const HOLD=1.65;
   for(let k=0;k<n;k++){
@@ -9344,6 +9481,7 @@ function townOverlay(ctx){
   if(sy<18||sy>scene.h-8) return;
   // v2.60: this name is how a phone at fit zoom still finds the village. Other info pills keep {lo:1}.
   const nr=townPill(ctx,sx,sy,'🏘️ '+TOWN_STAGES[s].name,{fs:11,bg:'rgba(90,48,22,.9)',fg:'#fff6e0',stroke:'#e7c48a',padX:12,padY:7});
+  {const n=typeof vilAttn==='function'?vilAttn():0;if(n&&nr&&nr[2]) townPill(ctx,nr[0]+nr[2]/2,nr[1]-16,`📜 ${n} request${n>1?'s':''}`,{fs:11,bg:'rgba(255,214,102,.96)',fg:'#5a3418',stroke:'#c99560',padX:10,padY:6});}   // v2.64
   if(s<1){
     const goal=townGoalText();
     if(goal){
@@ -9372,7 +9510,7 @@ function townSheetHtml(){
     <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
-    <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p></div>
+    <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p><div class="vil-box" id="vilBox"></div></div>
     <button class="btn wood" id="townLook" type="button">Look at the village</button>`;
 }
 function townUpdate(){
@@ -9389,7 +9527,8 @@ function townUpdate(){
   }
   if(typeof curSheet==='undefined'||curSheet!=='town') return;
   const el=$('townCard'); if(!el) return;
-  const h=townSheetHtml(); if(el._h!==h){el.innerHTML=h; el._h=h; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
+  const h=townSheetHtml(); if(el._h!==h){el.innerHTML=h; el._h=h; if(typeof vilSig!=='undefined') vilSig=''; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
+  if(typeof vilUpdate==='function') vilUpdate();   // v2.64 village requests and services
   const title=townStageName(); const ht=$('shTitle'); if(ht&&ht.textContent!==title) ht.textContent=title;
 }
 function townFlowLine(){
@@ -9399,21 +9538,111 @@ function townFlowLine(){
 
 /* Town Market vans: one extra cosmetic van per two stages, and those drive the village street. */
 function mktTownLegs(){
-  const G=typeof SGATE_J==='number'?SGATE_J:32, street=TOWN_ROAD, deep=Math.min(townRoadEnd(townStage())-.85, 41.5);
+  const G=typeof SGATE_J==='number'?SGATE_J:32, street=TOWN_ROAD, deep=Math.min(townRoadEnd(townStage())-.85, 41.5+TOWN_D);
   const hold=(v,dt)=>{v.load=Math.min(1,(v.load||0)+dt*.45); return v.load<1||v.wait<1.5;};
   // Highway, along the south-gate road, then straight down the village street (west of the cottages).
-  const mouth=[street, G+.22], toe=[street, 33.12];
+  const mouth=[street, G+.22], toe=[street, 33.12+TOWN_D];
   return [
-    {pa:crPath([[hwN(G+4),G+4],[hwN(G+.35),G+.35],[39.15,G+.18],mouth,toe,[street,deep]],6), vmax:3.0},
+    {pa:crPath([[hwN(G+4),G+4],[hwN(G+.35),G+.35],[39.15+TOWN_D,G+.18],mouth,toe,[street,deep]],6), vmax:3.0},
     {pa:densePath([[street,deep],[street+.001,deep]]), vmax:.4, hold},
-    {pa:crPath([[street,deep],toe,mouth,[39.15,G+.12],[hwS(G+.2),G+.2],[hwS(54),54]],6), vmax:3.3}
+    {pa:crPath([[street,deep],toe,mouth,[39.15+TOWN_D,G+.12],[hwS(G+.2),G+.2],[hwS(54+TOWN_D),54+TOWN_D]],6), vmax:3.3}
   ];
+}
+/* ===================== v2.64 VILLAGE REQUESTS & SERVICES =====================
+   The village by the south gate becomes a local customer. It does not need house kits to start: settlers on the empty
+   lot already ask for timber once the Sawmill runs and VIL_OPEN × forest value is earned this run.
+   - Requests: up to vilMax() at once (1, +1 with a Phase II line, +1 from the Village stage). Each asks for a Phase 1–2
+     good the factory makes, sized with ordPlan() over VIL_DUR s. They take only the surplus (never a share of the line,
+     so nothing downstream starves), or deliver from storage. They need no slot, and an expired one costs nothing.
+     Reward = ordPay(amt, good, VIL_DUR, VIL_LO 1.1, VIL_HI 1.4, VIL_INC_K) (a local buyer pays less than a client) × (1 + VIL_STAGE_K × stage) × Post Office, plus goodwill 🤝
+     (1 + stage). A new request calls VIL_GAP s after one ends.
+   - Services: goodwill buys three village services, Lv 0..VIL_PERK_MAX, prices VIL_PERK_COST[L]:
+       🛒 Market Hall  +1% Town Market demand per level (on top of the stage bonus)
+       🪓 Woodcutters' Guild  collectors +4% per level
+       📯 Post Office  client order and village rewards +5% per level
+   Replant clears requests, goodwill and services (the village itself is cleared too); lifetime counters stay. */
+const VIL_OPEN=500, VIL_DUR=360, VIL_GAP=75, VIL_LO=1.1, VIL_HI=1.4, VIL_INC_K=.04, VIL_STAGE_K=.1, VIL_PERK_MAX=5, VIL_PERK_COST=[3,6,12,24,48];
+const VIL_PERKS=[
+  {k:'mkt',e:'🛒',n:'Market Hall',d:L=>`+${L}% Town Market demand`},
+  {k:'guild',e:'🪓',n:"Woodcutters' Guild",d:L=>`collectors +${4*L}%`},
+  {k:'post',e:'📯',n:'Post Office',d:L=>`order rewards +${5*L}%`},
+];
+const VIL_FOLK=['🧑‍🌾 Farmer Ilse','👩‍🍳 Baker Mara','🧑‍🏫 Teacher Oren','👨‍🔧 Smith Tavi','👵 Granny Wren','🧑‍⚕️ Doctor Lune','👷 Builder Aki','🎻 Fiddler Pim'];
+function vilFresh(){return {req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}};}
+function vilNorm(s){const f=vilFresh(),v=s.vil&&typeof s.vil==='object'&&!Array.isArray(s.vil)?s.vil:f;
+  for(const k of ['next','gw','gwLife','done','failed','earned']) if(!(isFinite(v[k])&&v[k]>=0)) v[k]=0;
+  const p=v.perks&&typeof v.perks==='object'&&!Array.isArray(v.perks)?v.perks:{};v.perks={};for(const x of VIL_PERKS) v.perks[x.k]=Math.max(0,Math.min(VIL_PERK_MAX,Math.floor(+p[x.k]||0)));
+  v.req=Array.isArray(v.req)?v.req.filter(r=>r&&RMAP[r.item]&&isFinite(r.amt)&&r.amt>0&&isFinite(r.got)&&isFinite(r.reward)&&isFinite(r.ends)).slice(0,3):[];
+  s.vil=v;return v;}
+function vilState(){if(!S.vil||typeof S.vil!=='object'||!Array.isArray(S.vil.req)) vilNorm(S);return S.vil;}
+function vilPerk(k){const v=S.vil;return v&&v.perks?v.perks[k]||0:0;}
+function vilOpen(){return !!(S.buildings.sawmill&&S.buildings.sawmill.lvl>0&&S.totalEarned>=VIL_OPEN*cs());}
+function vilStage(){return typeof townStage==='function'?townStage():0;}
+function vilMax(){return 1+(BUILDINGS.some(b=>BTIER[b.id]===2&&S.buildings[b.id].lvl>0)?1:0)+(vilStage()>=2?1:0);}
+function vilGoods(){return RES.filter(r=>typeof townMarketGood==='function'&&townMarketGood(r.id)&&prodRate(r.id)>0.02).map(r=>r.id);}
+function vilMake(force){
+  const v=vilState(),taken=new Set(v.req.map(r=>r.item)),pool=[];
+  for(const k of vilGoods()){if(taken.has(k)&&!force) continue;const pl=ordPlan(k,VIL_DUR,.2);if(pl.ok||force===k) pool.push([k,pl]);}
+  const pick=force?pool.find(x=>x[0]===force):pool[Math.floor(Math.random()*pool.length)];if(!pick) return null;
+  const [k,pl]=pick,s=vilStage();
+  const reward=niceNum(ordPay(pl.amt,k,VIL_DUR,VIL_LO,VIL_HI,VIL_INC_K)*(1+VIL_STAGE_K*s)*(M.orderPay||1));
+  return {id:Math.floor(Math.random()*1e9),item:k,amt:pl.amt,got:0,reward,gw:1+s,ends:S.time+VIL_DUR,who:VIL_FOLK[Math.floor(Math.random()*VIL_FOLK.length)]};
+}
+function vilOffer(force){const v=vilState(),r=vilMake(force);if(!r) return false;v.req.push(r);vilSig='';
+  if(typeof toast==='function') toast(`🏘️ ${r.who} asks the mill for <b>${fmt(r.amt)} × ${resName(r.item)}</b>. Open the village to see.`,3600);return true;}
+function vilDone(r,offline){const v=vilState(),ix=v.req.indexOf(r);if(ix<0) return;v.req.splice(ix,1);earn(r.reward);v.gw+=r.gw;v.gwLife+=r.gw;v.done++;v.earned+=r.reward;v.next=Math.min(v.next||Infinity,S.time+VIL_GAP);vilSig='';
+  if(!offline&&typeof toast==='function') toast(`🏘️ ${r.who} thanks you! +🪙${fmt(r.reward)} · +${r.gw} 🤝 goodwill`,3600,'ms-toast');}
+// surplus only, after orders and contracts, before auto-sell
+function vilCollect(demand,dt,offline){const v=S.vil;if(!v||!v.req||!v.req.length) return;
+  for(const r of v.req.slice()){const k=r.item,reserve=(demand[k]/dt)*Math.max(BUFFER_SEC,dt*1.5),take=Math.min(r.amt-r.got,Math.max(0,S.res[k]-reserve));
+    if(take>1e-9){S.res[k]-=take;r.got+=take;} if(r.got>=r.amt-1e-6) vilDone(r,offline);}}
+function vilDeliver(id){const v=vilState(),r=v.req.find(x=>x.id===id);if(!r) return 0;const n=Math.min(S.res[r.item]||0,r.amt-r.got);if(n<=0) return 0;S.res[r.item]-=n;r.got+=n;if(r.got>=r.amt-1e-6) vilDone(r,false);if(typeof render==='function') render();return n;}
+function vilTick(dt,offline){const v=vilState();
+  for(const r of v.req.slice()) if(S.time>=r.ends){v.req.splice(v.req.indexOf(r),1);v.failed++;v.next=Math.min(v.next||Infinity,S.time+VIL_GAP);vilSig='';}
+  if(offline||!vilOpen()) return;
+  if(!(v.next>0)){v.next=S.time+VIL_GAP;return;}
+  if(v.req.length<vilMax()&&S.time>=v.next){v.next=S.time+(vilOffer()?VIL_GAP:20);}
+}
+function vilPerkCost(k){const L=vilPerk(k);return L>=VIL_PERK_MAX?Infinity:VIL_PERK_COST[L];}
+function buyVilPerk(k){const v=vilState(),c=vilPerkCost(k);if(!(c<Infinity)||v.gw<c) return false;v.gw-=c;v.perks[k]++;M=computeMods();vilSig='';
+  if(typeof sfx==='function') sfx('buy');if(typeof haptic==='function') haptic(8);if(typeof render==='function') render();return true;}
+function vilApply(m){const g=vilPerk('guild'),p=vilPerk('post');if(g) m.colAll*=1+.04*g;if(p) m.orderPay=(m.orderPay||1)*(1+.05*p);}
+function vilMktBonus(){return .01*vilPerk('mkt');}
+function vilAttn(){const v=S.vil;return v&&v.req?v.req.length:0;}
+/* ---------- UI: requests + services under the Town sheet ---------- */
+let vilSig='';
+function vilHtml(){
+  const v=vilState(),open=vilOpen();
+  let h=`<h4>📜 Village requests <span class="vil-gw">🤝 ${fmt(v.gw)} goodwill</span></h4>`;
+  if(!open) h+=`<div class="hint">🔓 The villagers start asking for timber once your <b>Sawmill</b> runs and you have earned 🪙${fmt(VIL_OPEN*cs())} this run.</div>`;
+  else if(!v.req.length) h+=`<div class="hint" id="vilNone">☎️ The villagers are talking it over… a request comes in soon.</div>`;
+  else h+=v.req.map(r=>{const R=RMAP[r.item];return `<div class="ord-card vil-card" data-vid="${r.id}"><div class="oc-h"><span class="oc-e big">${r.who.split(' ')[0]}</span><div class="oc-t"><small>Village request</small><b>${r.who.split(' ').slice(1).join(' ')}</b></div></div>
+    <div class="io" style="margin:6px 0"><div class="r">${svgIcon(R.svg,22)}<div>${fmt(r.amt)}<small>${R.name}</small></div></div><span class="arr">➜</span><div class="r">${svgIcon('coins',22)}<div>${fmt(r.reward)}<small>+${r.gw} 🤝</small></div></div></div>
+    <div class="bstatus"><div class="bar"><i id="vilB${r.id}"></i></div><span class="chip" id="vilT${r.id}"></span></div>
+    <div class="brow"><button class="btn wood" data-vdel="${r.id}" id="vilD${r.id}" style="flex:1"></button></div></div>`;}).join('');
+  h+=`<h4>🏘️ Village services</h4><div class="list">${VIL_PERKS.map(x=>{const L=vilPerk(x.k),c=vilPerkCost(x.k),max=!(c<Infinity);
+    return `<div class="card vil-perk"><div class="ic">${x.e}</div><div><div class="nm">${x.n} <span class="cnt">Lv ${L}/${VIL_PERK_MAX}</span></div><div class="ds">${L?x.d(L):'not built'}${max?'':` · next: ${x.d(L+1)}`}</div></div>
+      <button class="btn buy" data-vperk="${x.k}" ${max||v.gw<c?'disabled':''}>${max?'Max':`${L?'Upgrade':'Build'}<small>🤝 ${c}</small>`}</button></div>`;}).join('')}</div>`;
+  h+=`<div class="legend">Villagers ask for Phase 1–2 goods your mills make. Requests take only spare stock (your lines never run short for them) and need no order slot. A bigger village asks for more and pays more. Goodwill 🤝 builds village services. Replant clears requests, goodwill and services.</div>`;
+  return h;
+}
+function vilUpdate(){
+  if(typeof curSheet==='undefined'||curSheet!=='town') return;const box=$('vilBox');if(!box) return;const v=vilState();
+  const sig=vilOpen()+'|'+v.gw+'|'+v.req.map(r=>r.id).join(',')+'|'+VIL_PERKS.map(x=>vilPerk(x.k)).join(',');
+  if(sig!==vilSig){vilSig=sig;box.innerHTML=vilHtml();
+    box.querySelectorAll('[data-vperk]').forEach(b=>b.onclick=()=>buyVilPerk(b.dataset.vperk));
+    box.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>{const k=vilDeliver(+b.dataset.vdel);if(k>0&&typeof floatText==='function'){const rc=b.getBoundingClientRect();floatText(rc.left+rc.width/2,rc.top-4,'+'+fmt(k),$('fxLayer'));}});}
+  for(const r of v.req){const b=$('vilB'+r.id),t=$('vilT'+r.id),d=$('vilD'+r.id);if(b) b.style.width=Math.min(100,r.got/r.amt*100).toFixed(1)+'%';
+    if(t){const tx=`${fmt(r.got)} / ${fmt(r.amt)} · ⏱ ${fmtTime(Math.max(0,r.ends-S.time))}`;if(t._t!==tx){t.textContent=tx;t._t=tx;}}
+    if(d){const k=Math.min(S.res[r.item]||0,r.amt-r.got),dh=`📦 Deliver from storage (${fmt(k)})`;if(d._h!==dh){d.innerHTML=dh;d._h=dh;}d.disabled=k<1;}}
 }
 /* ---------------- camera & input ---------------- */
 function w2s(x,y){const c=scene.cam;return [(x-c.x)*c.z+scene.w/2,(y-c.y)*c.z+scene.h/2];}
 function s2w(x,y){const c=scene.cam;return [c.x+(x-scene.w/2)/c.z,c.y+(y-scene.h/2)/c.z];}
 function barH(){return [$('topbar').offsetHeight||50,typeof railMode==='function'&&railMode()?0:($('bottombar').offsetHeight||70)];}
 function southYardBuilt(){const B=typeof S==='object'&&S&&S.buildings;return !!(B&&((B.beamsaw&&B.beamsaw.lvl)||(B.glulam&&B.glulam.lvl)));}
+/* v2.64: screen y of the lowest standing building plus room for its tag (the old fixed 1050 / 1190 frames, in the new layout) */
+function fitLowY(){let y=0;const B=typeof S==='object'&&S&&S.buildings;if(!B) return 0;for(const id in LOTS){const L=LOTS[id],st=B[id],b=BMAP[id];if(!st||!b||L.side==='T') continue;if(!st.lvl&&!(typeof bVisible==='function'&&!b.tech&&bVisible(b))) continue;   /* built, or a revealed lot waiting to be built */ if(L.prem&&!(S.premium&&S.premium.lvl>0)) continue;y=Math.max(y,(L.ci+L.cj)*HH+120);}return y;}
 function decorYardBuilt(){const B=typeof S==='object'&&S&&S.buildings;return !!(B&&((B.panelpress&&B.panelpress.lvl)||(B.decorstudio&&B.decorstudio.lvl)));}
 /* Right-hand action buttons, in screen pixels. Null while a sheet hides them. */
 function townChromeFab(){
@@ -9433,7 +9662,7 @@ function fitCamera(instant){
   const portrait=uw/uh<1;
   const hb=typeof harborOpen==='function'&&harborOpen();   // v2.5: frame the harbour once it is built
   const bx0=portrait?-300:-480, bx1=portrait?480:(hb?900:880), by0=portrait?-66:-62;
-  const base=Math.max(portrait?1080:(hb?935:840),southYardBuilt()?1050:0,decorYardBuilt()?1190:0);   /* v2.33: Panel Press / Decor Studio sit further south */   // v2.29: phones frame the Shipping dock too (wider and a little deeper, so it sits clear of the side buttons)   // v2.28: frame the south yard once a Beam Saw / Glulam Plant stands   // v2.27: the Builders' Yard moved up into the helper strip, so the bottom edge no longer grows with it
+  const base=Math.max(portrait?1080:(hb?935:840),fitLowY());   // v2.64: the frame grows with the lowest building that stands (rows are 7 tiles apart now)   /* v2.33: Panel Press / Decor Studio sit further south */   // v2.29: phones frame the Shipping dock too (wider and a little deeper, so it sits clear of the side buttons)   // v2.28: frame the south yard once a Beam Saw / Glulam Plant stands   // v2.27: the Builders' Yard moved up into the helper strip, so the bottom edge no longer grows with it
   // v2.60: once a cottage exists, leave air under it so it sits above the toolbar. Stage 0 is the old frame.
   let townBy=0;
   const span=typeof townFitSpan==='function'?townFitSpan():null;
@@ -9453,6 +9682,7 @@ function fitCamera(instant){
   const by1=Math.max(base, townBy);
   const z=Math.min(uw/(bx1-bx0),uh/(by1-by0));
   c.fitZ=z; c.minZ=z*.7; c.maxZ=Math.max(2.4,z*3.2);
+  {const b0=Math.max(portrait?1080:(hb?935:840),townBy);c.fitZ0=Math.max(z,Math.min(uw/(bx1-bx0),uh/(b0-by0)));}   // v2.64: the frame without the longer lane, so a jump keeps its v2.63 zoom
   c.tz=z; c.tx=(bx0+bx1)/2; c.ty=(by0+by1)/2-((tb+uh/2)-vh/2)/z;
   if(instant){c.x=c.tx;c.y=c.ty;c.z=c.tz;}
 }
@@ -9857,7 +10087,7 @@ function drawPremGround(ctx,x0,y0,x1,y1){
   {const p=PUV(R.u1-2.5,(R.v0+R.v1)/2);ctx.save();ctx.translate(p[0],p[1]);ctx.scale(1,.5);ctx.font='900 30px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillStyle=open?'rgba(245,211,106,.82)':'rgba(120,100,70,.45)';ctx.fillText('III · PREMIUM',0,0);ctx.restore();}
   // dock apron, spur and access road to the highway
-  uvRect(ctx,R.u1,-21.8,79.2,-12.6,open?'#5c5f66':'#b5a891');
+  uvRect(ctx,R.u1,-21.8,R.u1+7.2,-12.6,open?'#5c5f66':'#b5a891');
   {const a=PDOCK.ci-1,b=PDOCK.ci+4.2;fillP(ctx,[P(a,PDOCK.cj-2),P(b,PDOCK.cj-2),P(b,PROAD_J),P(a,PROAD_J)],'#5c5f66');}
   {const e=hwI(PROAD_J,-.95);fillP(ctx,[P(PDOCK.ci-1,PROAD_J-.75),P(e,PROAD_J-.75),P(e,PROAD_J+.75),P(PDOCK.ci-1,PROAD_J+.75)],'#55585f');}
   ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1.6;ctx.beginPath();for(let i=PDOCK.ci+.4;i<hwI(PROAD_J,-1.4);i+=1){const a=P(i,PROAD_J),b=P(i+.5,PROAD_J);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
@@ -10178,8 +10408,8 @@ function premDraw(ctx,objs,inView){
     else {objs.push({k:L.ci+L.cj,f:()=>drawLot(ctx,L)});const so=stockObj(ctx,L);if(so) objs.push(so);}}
   objs.push({k:PDOCK.ci+PDOCK.cj,f:()=>drawPremDock(ctx)});
   // gold lamp posts + topiary planters
-  for(const [i,j] of [23.75,30.65,37.55,44.6,51.9,59.2,PROW.u1-.6].map(u=>uvIJ(u,PROW.v1-.38))){objs.push({k:i+j,f:()=>{const [x,y]=P(i,j);ell(ctx,x+2,y+1,4,2,'rgba(0,0,0,.2)');ctx.fillStyle='#1a1410';ctx.fillRect(x-1,y-26,2,26);ell(ctx,x,y-27,3,3,'#fff3c0');ctx.strokeStyle=GOLD;ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y-27,3.4,0,TAU);ctx.stroke();}});}
-  for(const [i,j] of [23.75,30.65,37.55,44.6,51.9,59.2,66.9].map(u=>uvIJ(u,PROW.v0+.45))){objs.push({k:i+j,f:()=>{box(ctx,i-.16,j-.16,i+.16,j+.16,0,5,'#2a2420',{hl:false});const [x,y]=P(i,j,5);ell(ctx,x,y-5,6,6,'#3f7a32');ell(ctx,x-1.5,y-7,3,2.4,'#5aa843');}});}
+  for(const [i,j] of [...PSLOT_MID,PROW.u1-.6].map(u=>uvIJ(u,PROW.v1-.38))){objs.push({k:i+j,f:()=>{const [x,y]=P(i,j);ell(ctx,x+2,y+1,4,2,'rgba(0,0,0,.2)');ctx.fillStyle='#1a1410';ctx.fillRect(x-1,y-26,2,26);ell(ctx,x,y-27,3,3,'#fff3c0');ctx.strokeStyle=GOLD;ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y-27,3.4,0,TAU);ctx.stroke();}});}
+  for(const [i,j] of PSLOT_MID.map(u=>uvIJ(u,PROW.v0+.45))){objs.push({k:i+j,f:()=>{box(ctx,i-.16,j-.16,i+.16,j+.16,0,5,'#2a2420',{hl:false});const [x,y]=P(i,j,5);ell(ctx,x,y-5,6,6,'#3f7a32');ell(ctx,x-1.5,y-7,3,2.4,'#5aa843');}});}
   for(const f of scene.plifts||[]){if(f.i===undefined) continue;const [x,y]=P(f.i,f.j);if(!inView(x,y,40)) continue;const big=typeof logiBig==='function'&&logiBig();objs.push({k:f.i+f.j,f:()=>forklift(ctx,f.i,f.j,f.yaw||0,fkCargo(f),fkBounce(f),big)});}
   for(const w of scene.pworkers||[]){if(!w.route) continue;const q=w.p<1?w.p:2-w.p;const [i,j,di,dj]=pathAt(w.route,q);const sg=w.p<1?1:-1;const [x,y]=P(i,j);if(!inView(x,y,30)) continue;
     objs.push({k:i+j,f:()=>human(ctx,x,y,{look:w.look,fx:(di-dj)*sg>=0?1:-1,back:(di+dj)*sg<0,pose:w.p<1?'box':'walk',ph:w.ph,cargo:w.p<1?Object.keys(BMAP[w.tgt].inp)[0]:null})});}
@@ -12007,7 +12237,7 @@ function moreShown(){const b=$('bbMore');return !!(b&&b.offsetParent);}
 const JUMPS=[
   {id:'forest',ic:'🌲',l:'Forest',pt:()=>P(-3,15,0),z:1.6},
   {id:'yard',ic:'🪵',l:'Log Yard',pt:()=>P(YARD.ci,YARD.cj,20),z:1.7},
-  {id:'factory',ic:'🏭',l:'Factory',pt:()=>P(15.5,15.5,20),z:1.15},
+  {id:'factory',ic:'🏭',l:'Factory',pt:()=>P(...lsP(15.5,15.5),20),z:1.15},   // v2.64: the rows moved apart
   {id:'p1',ic:'🪚',l:'Phase 1',pt:()=>P(...colMid('R'),20),z:1.2},
   {id:'p2',ic:'🔨',l:'Phase 2',pt:()=>P(...colMid('L'),20),z:1.2,lock:()=>!MAIN_BLD.some(b=>BTIER[b.id]===2&&S.buildings[b.id].lvl>0)},
   {id:'prem',ic:'💎',l:'Phase 3',pt:()=>P(PREM.ci,PREM.cj,20),z:1.05,lock:()=>!S.premium.lvl},   // v2.21.1: the Phase 3 row
@@ -12017,7 +12247,7 @@ const JUMPS=[
   {id:'build',ic:'🏗️',l:'Builders',pt:()=>P(BYZ.ci,BYZ.cj,22),z:1.7,lock:()=>!byVisible()},
   {id:'dock',ic:'🚚',l:'Dock',pt:()=>P(DOCK.ci,DOCK.cj,20),z:1.7},
   {id:'harbor',ic:'⚓',l:'Harbour',pt:()=>P(34.6,14.4,10),z:1.6,lock:()=>!(harborOpen()||harborAvail())},
-  {id:'town',ic:'🏘️',l:'Town',pt:()=>typeof townFocusPt==='function'?townFocusPt():P(38.35,33.6,12),z:1.9},   // v2.60: the south-gate lot is there from the first frame
+  {id:'town',ic:'🏘️',l:'Town',pt:()=>typeof townFocusPt==='function'?townFocusPt():P(48.35,43.6,12),z:1.9},   // v2.60: the south-gate lot is there from the first frame
 ];
 /* centre of a production column (all its lots, built or not) */
 function colMid(side){const L=Object.values(LOTS).filter(l=>l.side===side);if(!L.length) return [15.5,15.5];
@@ -12040,7 +12270,7 @@ function jumpTo(id){
     document.querySelectorAll('#jumpBar .jchip').forEach(b=>b.classList.toggle('on',b.dataset.j===id));
     scene.lastJump=id; return true;
   }
-  const [wx,wy]=j.pt(); const z=Math.min(c.maxZ,Math.max(c.minZ,c.fitZ*j.z*(scene.w<700?1:0.8)));
+  const [wx,wy]=j.pt(); const z=Math.min(c.maxZ,Math.max(c.minZ,(c.fitZ0||c.fitZ)*j.z*(scene.w<700?1:0.8)));   // v2.64: fitZ0 ignores the longer lane
   if(curSheet&&curSheet!=='bld') closeSheet();
   GI.touchedAt=camNow(); flyToWorld(wx,wy,z); haptic(6);
   document.querySelectorAll('#jumpBar .jchip').forEach(b=>b.classList.toggle('on',b.dataset.j===id));
@@ -13258,7 +13488,7 @@ function render(){
     const hc=e.parentNode,cl=ov?ov[1]:'',ti=ov?ov[2]:'Logs per second';if(hc._yf!==cl){hc._yf=cl;hc.classList.remove('yardfull','yardovf','part');if(cl) hc.classList.add(...cl.split(' '));}if(hc.title!==ti) hc.title=ti;}
   $('hSeeds').textContent=fmt(S.seeds)+(S.legacy?` · ×${legacyMult()<10?legacyMult().toFixed(2):fmt(legacyMult())}`:'');   // v2.18: spendable Seeds · Legacy bonus
   const L=$('sceneLabel'); if(!golden.cur){const tx=sceneLabelText(); if(L.textContent!==tx) L.textContent=tx;}
-  updateBuildingSheet(); updateCollectors(); updateMarket(); updateUpgrades(); updateTrees(); updateCompany(); updateAch(); renderEvents();
+  updateBuildingSheet(); updateCollectors(); if(typeof updateYard==='function') updateYard(); updateMarket(); updateUpgrades(); updateTrees(); updateCompany(); updateAch(); renderEvents();
   renderOrderCard(); if(typeof ntOrderCard==='function') ntOrderCard(); renderDailyChip(); updateOrders(); updatePrem(); updateWx(); updateScBadge(); updateStaff(); updateRnd(); updateForestUI(); updatePower(); if(typeof updateRisk==='function') updateRisk(); updateBuilders(); updateShip(); updateFlowLegend(); if(typeof updateBpChip==='function') updateBpChip(); if(typeof townUpdate==='function') townUpdate(); if(typeof obTick==='function') obTick();   // v2.38 first-steps guide · v2.55 town sheet
   if(curSheet==='set'){const t=$('sndToggle'); t.checked=!S.muted;}
   mobileRender();

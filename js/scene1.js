@@ -107,7 +107,16 @@ function shadowAt(ctx,i,j,rx,ry,a){const [x,y]=P(i,j,0);ctx.fillStyle=`rgba(30,4
 
 /* ---------------- world layout ---------------- */
 const ROWC=[9,14,19,24];
-function mkLot(id,c,side){return side==='L'?{id,ci:c-3,cj:c+3,side,face:'I'}:{id,ci:c+3,cj:c-3,side,face:'J'};}
+/* v2.64 room to play: the rows of Phases I and II sit 7 tiles apart (was 5). Every layout number below is still written in the
+   old v2.63 lane coordinate u (rows at u 18, 28 … 68); lsU() moves it to the new one (rows at u 18, 32 … 88). Inside a row
+   (±LS_H of its centre) a point keeps its offset, so buildings and their racks keep their shape; the gap between two rows
+   stretches from 3 to 7. lsInv() is the reverse (ground zones are tested in old coordinates). lsP() moves an (i,j) point. */
+const LS_OLD=[18,28,38,48,58,68], LS_NEW=[18,32,46,60,74,88], LS_H=3.5;
+function lsMap(u,A,B){if(u<=A[0]+LS_H) return u;for(let k=0;k<A.length-1;k++){const a=A[k]+LS_H,b=A[k+1]-LS_H;if(u<=a) return B[k]+(u-A[k]);if(u<=b) return B[k]+LS_H+(u-a)*(B[k+1]-B[k]-2*LS_H)/(b-a);}return B[B.length-1]+(u-A[A.length-1]);}
+function lsU(u){return lsMap(u,LS_OLD,LS_NEW);}
+function lsInv(u){return lsMap(u,LS_NEW,LS_OLD);}
+function lsP(i,j){const u=i+j,d=lsU(u)-u;return [i+d/2,j+d/2];}
+function mkLot(id,c,side){c=lsU(2*c)/2;return side==='L'?{id,ci:c-3,cj:c+3,side,face:'I'}:{id,ci:c+3,cj:c-3,side,face:'J'};}
 // v2.20 factory tiers: right side (R) = phase 1, logs only · left side (L) = phase 2, fed by phase 1 · Premium Area = phase 3
 // v2.27 layout: every tier is a column that runs down the screen in production-chain / unlock order, and new buildings are
 // added at the bottom of their column. Phase I: Sawmill → Chipper → Kiln → Veneer Peeler (moved from above the Sawmill to the
@@ -119,22 +128,27 @@ const LOTS={sawmill:mkLot('sawmill',9,'R'),chipper:mkLot('chipper',14,'R'),kiln:
   panelpress:mkLot('panelpress',34,'L')};   // v2.33: the Veneer Panel Press at the bottom of Phase 2, past the south gate road (the lane runs on to it)
 // v2.21.1 Phase 3 row: the Premium Area is its own fenced row beyond Phase 2 (left of the lane), parallel to rows I and II.
 // The row is a band in lane coordinates u=i+j (along the lane) / v=i-j (across it): rows I (v=+6), II (v=-6), III (v=-17.6).
-const PROW={u0:17.0,u1:72,v0:-21.8,v1:-12.6,vl:-17.6,va:-13.95};   // v2.28: u1 57 → 64 (sixth slot) · v2.33: → 72 (Decor Studio + the Panel Press gate)
+const PROW={u0:17.0,u1:93,v0:-31.2,v1:-12.6,vl:-17.6,va:-13.95,vb:-26.4};   // v2.64: two staggered columns (A at vl, B at vb), as long as rows I and II   // v2.28: u1 57 → 64 (sixth slot) · v2.33: → 72 (Decor Studio + the Panel Press gate)
 function uvIJ(u,v){return [(u+v)/2,(u-v)/2];}
 function inPremRow(i,j,pad){pad=pad||0;const u=i+j,v=i-j;return u>=PROW.u0-pad&&u<PROW.u1+pad&&v>=PROW.v0-pad&&v<PROW.v1+pad;}
 // PREM stays an i/j bounding box of the row (centre + extents) for callers that only need "roughly where"
 const PREM=(()=>{const c=[uvIJ(PROW.u0,PROW.v0),uvIJ(PROW.u1,PROW.v0),uvIJ(PROW.u1,PROW.v1),uvIJ(PROW.u0,PROW.v1)];
   return {i0:Math.min(...c.map(p=>p[0])),i1:Math.max(...c.map(p=>p[0])),j0:Math.min(...c.map(p=>p[1])),j1:Math.max(...c.map(p=>p[1])),
     ci:uvIJ((PROW.u0+PROW.u1)/2,PROW.vl)[0],cj:uvIJ((PROW.u0+PROW.u1)/2,PROW.vl)[1],corners:c};})();
-function mkPLot(id,u,bs0){const [ci,cj]=uvIJ(u,PROW.vl);return {id,ci,cj,u,side:'P',face:'I',prem:true,bs0:bs0||2.45};}
+function mkPLot(id,u,bs0,col){const [ci,cj]=uvIJ(u,col==='B'?PROW.vb:PROW.vl);return {id,ci,cj,u,col:col||'A',side:'P',face:'I',prem:true,bs0:bs0||2.45};}
 // unlock order runs down the row, like rows I and II: gift box → parquet → stationery → cabinets → showroom
-Object.assign(LOTS,{atelier:mkPLot('atelier',20.3),parquet:mkPLot('parquet',27.2),stationer:mkPLot('stationer',34.1),
-  cabinetry:mkPLot('cabinetry',41.0),showroom:mkPLot('showroom',48.4,2.75),framer:mkPLot('framer',55.6,2.6),
-  decorstudio:mkPLot('decorstudio',63.4,2.6)});   // v2.33
-const PDOCK=(()=>{const [ci,cj]=uvIJ(75.5,-18.6);return {id:'pdock',ci,cj};})();   // premium dock just past the south end of row III (v2.28: u 60.5 → 67.5 · v2.33: → 75.5)
-const PROAD_J=48.7;          // access road from the highway to the premium dock (runs along i; v2.28: 41.2 → 44.7 · v2.33: → 48.7)
+// v2.64: column A (by the aisle) at u 22 · 43 · 64 · 85, column B (west) in A's gaps at u 32.5 · 53.5 · 74.5, so a forklift reaches
+// a B workshop straight across through the gap. The unlock order zigzags A, B, A, B … down the row.
+const PSLOT_A=[22,43,64,85], PSLOT_B=[32.5,53.5,74.5];
+const PSLOT_MID=[...PSLOT_A,...PSLOT_B].sort((a,b)=>a-b).map((u,k,L)=>k?(u+L[k-1])/2:null).filter(x=>x!==null);   // lamp posts between the slots
+Object.assign(LOTS,{atelier:mkPLot('atelier',PSLOT_A[0]),parquet:mkPLot('parquet',PSLOT_B[0],0,'B'),stationer:mkPLot('stationer',PSLOT_A[1]),
+  cabinetry:mkPLot('cabinetry',PSLOT_B[1],0,'B'),showroom:mkPLot('showroom',PSLOT_A[2],2.75),framer:mkPLot('framer',PSLOT_B[2],2.6,'B'),
+  decorstudio:mkPLot('decorstudio',PSLOT_A[3],2.6)});   // v2.33
+const PDOCK=(()=>{const [ci,cj]=uvIJ(PROW.u1+3.5,-18.6);return {id:'pdock',ci,cj};})();   // v2.64: follows the end of the row   // premium dock just past the south end of row III (v2.28: u 60.5 → 67.5 · v2.33: → 75.5)
+const PROAD_J=PDOCK.cj+1.65;          // access road from the highway to the premium dock (runs along i; v2.28: 41.2 → 44.7 · v2.33: → 48.7)
 // Phase 2 → Phase 3 forklift gates: one per phase-2 building, opposite its outbound rack
 const PGATES={carpentry:20.7,pellet:30.7,paper:40.7,furniture:50.7,glulam:60.7,panelpress:70.7};
+for(const k in PGATES) PGATES[k]=lsU(PGATES[k]);   // v2.64: opposite the Phase II rack of the moved row
 // v2.27: the Shipping dock left the bottom of the Phase I column for the helper strip on the right, by the highway (j 21 → 15);
 // its forklifts use the aisle between the Kiln and the Peeler. dk() moves the old dock-relative points with it.
 const YARD={id:'yard',ci:4,cj:4,face:'I'}, DOCK={id:'dock',ci:27,cj:15,side:'R',face:'J'};
@@ -150,7 +164,7 @@ const ROAD_I=30.9;           // asphalt road centre line north of the bend (runs
    It now runs along j down to the river bridge (j 19), turns straight down the screen (along u, v = 12) past the new south end of
    the yard, and turns back along j at i 41 (j 29). Lane lines keep a constant lateral offset `o` (in i units on the j-runs; ×0.894
    in v on the diagonal, so the road keeps its width on screen). hw*() give points on a line of the road; hwOff() the reverse. */
-const HWY={i0:31,ja:19,d:10,k:.894};
+const HWY={i0:31,ja:19,d:20,k:.894};   // v2.64: the diagonal runs on past the longer yard (d 10 → 20); the south run is at i 51
 function hwJ1(o){return HWY.ja+(1-HWY.k)*o;}            // first corner (end of the north run) for offset o
 function hwJ2(o){return HWY.ja+HWY.d+(1-HWY.k)*o;}      // second corner (start of the south run)
 function hwI(j,o){o=o||0;if(j<=hwJ1(o)) return HWY.i0+o;if(j>=hwJ2(o)) return HWY.i0+HWY.d+o;return j+(HWY.i0-HWY.ja)+HWY.k*o;}
@@ -165,7 +179,7 @@ function hwAt(o,j0,d){const q=hwSeg(o,j0,j0+400);for(let k=1;k<q.length;k++){con
   if(d<=L||k===q.length-1){const t=Math.min(1,d/L);return {i:a[0]+(b[0]-a[0])*t,j:a[1]+(b[1]-a[1])*t,yaw:Math.atan2(b[1]-a[1],b[0]-a[0])};}d-=L;}}
 function hwN(j){return hwI(j,-.65);}   // northbound lane
 function hwS(j){return hwI(j,.45);}    // southbound lane
-const SGATE_J=32;            // v2.28 south gate: access road from the south end of the lane to the highway (runs along i)
+const SGATE_J=42, SGATE_I=41.6;   // v2.28 south gate: access road from the south end of the lane to the highway (runs along i). v2.64: j 32 → 42 (the lane is longer), starts at i SGATE_I
 const DIRT_J=8;              // dirt log road centre (runs along i)
 const RCOL={panels:'#a8703e',decor:'#5a3a2a',beams:'#c48d4f',glulam:'#e2b877',houses:'#b8542e',logs:'#9a6234',planks:'#e0b071',veneer:'#ecd3a2',bark:'#5e3c22',chips:'#d2a35e',charcoal:'#3a3634',chairs:'#b0703c',pellets:'#8a5a34',paper:'#f6f3ea',furniture:'#d0764e',
   giftbox:'#2a2a30',flooring:'#8a5428',stationery:'#1f3a5a',cabinets:'#4a2c1c',luxfurn:'#6a1f3a'};
@@ -184,20 +198,21 @@ function convOf(L){const b=lotBox(L);
   if(L.face==='I'){const j=b.j0+b.bs*.74;return {axis:'i',a0:b.i1,a1:j-2.35,k:j,end:[j-2.0,j]};}
   const i=b.i0+b.bs*.74;return {axis:'j',a0:b.j1,a1:i-2.35,k:i,end:[i,i-2.0]};}
 function lanePt(p,off){const u=p[0]+p[1];return [(u+off)/2,(u-off)/2];}
+const DOCK_AISLE=(LS_NEW[1]+LS_NEW[2])/2;   // v2.64: lane u of the aisle the dock forklifts cross (between the Chipper and Kiln rows)
 function dockDrop(){const b=lotBox(DOCK);return [b.i0+b.bs*.3,b.j1+.42];}
 
 /* ground zones */
 // v2.28: the yard runs on to u 66 (Beam Saw / Glulam Plant row), keeping a verge to the bent highway on the east side
 // v2.33: past the south gate road the Phase 2 half of the yard (and the lane) runs on to u 72 for the Veneer Panel Press
-function yardTile(i,j){const v=i-j,u=i+j+1;if(hStrip(i+.5,j+.5)) return true;if(u>=50&&v>9.5) return false;
+function yardTile(i,j){const v=i-j,uN=i+j+1,u=lsInv(uN);if(hStrip(i+.5,j+.5)) return true;if(uN>=50&&v>9.5) return false;   // v2.64: the rows are tested in old u (lsInv), the verge to the highway in new u
   if(u>66) return u<=74&&v>=-11&&v<=2&&!(u>=73&&(v<=-9||v>=1));
   return Math.abs(v)<=11&&u>=5&&u<=66&&!(u<=6&&Math.abs(v)>=9)&&!(u>=65&&v>=9);}
-function laneTile(i,j){const v=i-j,u=i+j+1;return Math.abs(v)<=2&&u>=12&&u<=71;}
-function sGate(i,j){return j>=SGATE_J-.7&&j<SGATE_J+.7&&i>=31.6&&i<hwI(SGATE_J,-1);}   // v2.28 south gate road
+function laneTile(i,j){const v=i-j,u=lsInv(i+j+1);return Math.abs(v)<=2&&u>=12&&u<=71;}
+function sGate(i,j){return j>=SGATE_J-.7&&j<SGATE_J+.7&&i>=SGATE_I&&i<hwI(SGATE_J,-1);}   // v2.28 south gate road
 function inFactory(u,v){const i=(u+v)/2,j=(u-v)/2;return yardTile(Math.floor(i),Math.floor(j));}
 function premApron(i,j){ // dock apron + access road + spur (paved, no grass/trees)
   if(j>=PROAD_J-.75&&j<PROAD_J+.75&&i>=PDOCK.ci-1&&i<hwI(PROAD_J,-1)) return true;
-  const u=i+j,v=i-j; if(u>=PROW.u1&&u<79.2&&v>=-21.8&&v<-12.6) return true;
+  const u=i+j,v=i-j; if(u>=PROW.u1&&u<PROW.u1+7.2&&v>=-21.8&&v<-12.6) return true;
   if(u>=PROW.u0&&u<PROW.u1&&v>=-12.6&&v<-11.2) return true;   // II → III transfer lane
   return i>=PDOCK.ci-1&&i<PDOCK.ci+4.2&&j>=PDOCK.cj-2&&j<PROAD_J;}
 function zoneAt(i,j){
@@ -219,11 +234,11 @@ function isForestPt(i,j){
   if(zoneAt(i,j)!=='grass') return false;
   {const o=hwOff(i,j);if(o>=-3.4&&o<3.6) return false;}   // v2.28: highway verge follows the bend
   if(j>=4.8&&j<11.2&&i<7.5) return false;
-  if(Math.abs(v)<=13&&u>=1&&u<=67.5) return false;
-  if(v>=-13&&v<=4&&u>=67&&u<=76) return false;   // v2.33 Panel Press yard
-  if(j>=SGATE_J-1.6&&j<SGATE_J+1.6&&i>=30&&i<42) return false;   // v2.28 south gate
+  {const uo=lsInv(u);if(Math.abs(v)<=13&&uo>=1&&uo<=67.5) return false;
+  if(v>=-13&&v<=4&&uo>=67&&uo<=76) return false;}   // v2.33 Panel Press yard (v2.64: in old u)
+  if(j>=SGATE_J-1.6&&j<SGATE_J+1.6&&i>=SGATE_I-1.6&&i<hwI(SGATE_J,-1)+1) return false;   // v2.28 south gate
   if(v>=HSTRIP.v0-1&&v<HSTRIP.v1+1.2&&u>=HSTRIP.u0-1.5&&u<HSTRIP.u1+1&&i<30) return false;   // v2.27 helper strip
-  if(v>=-23.4&&v<=-11&&u>=16&&u<=81) return false;   // v2.21.1: clearing round the Phase 3 row
+  if(v>=PROW.v0-1.6&&v<=-11&&u>=16&&u<=PROW.u1+9) return false;   // v2.21.1: clearing round the Phase 3 row
   if(i>=13.8&&i<20&&j>=-1.8&&j<3.9) return false;
   if(i>=31.4&&i<41&&j>=11&&j<17.6) return false;
   if(i>=6.2&&i<10.6&&j>=-8.4&&j<-4.4) return false;   // v2.7: tree-nursery clearing
@@ -232,7 +247,7 @@ function isForestPt(i,j){
   if(typeof townPlot==='function'&&townPlot(i,j)) return false;   // v2.55: the south-gate village verge stays clear of trees
   return true;
 }
-function isLumberZone(i,j){const u=i+j,v=i-j;return (v>=-28&&v<=-22.5&&u>=-3&&u<=36)||(v>=-18&&v<=-12.5&&u>=-3&&u<=15.5)||(u>=-6&&u<=2.6&&Math.abs(v)<=17);}
+function isLumberZone(i,j){const u=i+j,v=i-j;return (v>=-38&&v<=-32.5&&u>=-3&&u<=36)||(v>=-18&&v<=-12.5&&u>=-3&&u<=15.5)||(u>=-6&&u<=2.6&&Math.abs(v)<=17);}
 
 /* ---------------- scene state ---------------- */
 const scene={

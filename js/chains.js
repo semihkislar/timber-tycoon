@@ -2,6 +2,7 @@
 /* ===================== v2.34: ORDER CHAINS (item 11) =====================
    A client project of CH_STEPS client orders for the same customer. Only the first order is on offer; each delivered order
    unlocks the next, larger one (straight into the same slot), and the last one pays a chain bonus on top.
+   v2.64: a project has its own slot; its step does not count against the client order slots (ordBusy).
    Built on the v2.25 order rules, never replacing them:
    - every step is sized with ordPlan() (real output, ≥ 20 units, value floor = seconds of this run's income, forest value
      as the floor), with a growing difficulty factor CH_MULT[i] (the same knob daily contracts use) and at least
@@ -83,7 +84,6 @@ function offerChain(forceKey){const O=ordNorm(); if(O.chain) return false; const
 function chStepOrder(ch,i){const s=ch.steps[i];return {item:s.item,amt:s.amt,dur:s.dur,reward:s.reward,bonus:null,client:ch.client,e:ch.e,premium:!!RMAP[s.item].premium,got:0,
   ends:S.time+s.dur,id:Math.floor(Math.random()*1e9),ch:ch.id,chStep:i,chN:ch.steps.length};}
 function acceptChain(){const O=ordNorm(), ch=O.chain; if(!ch||ch.state!=='offer') return false;
-  if(O.acts.length>=ordSlots()){if(typeof toast==='function') toast(`🔗 All <b>${ordSlots()}</b> order slots are busy. Finish one to start the project.`,2600);return false;}
   // the first step is re-sized on today's output when you start (the offer may have waited a few minutes)
   const p=chPlanAll(ch.steps.map(s=>s.item)); p.forEach((x,i)=>Object.assign(ch.steps[i],{amt:x.amt,dur:x.dur,reward:x.reward})); ch.bonus=chBonus(ch);
   ch.state='run'; ch.step=0; ch.started=S.time; O.acts.push(chStepOrder(ch,0)); chSig=''; if(typeof sfx==='function') sfx('buy'); if(typeof orderFx==='function') orderFx('accept'); render(); return true;}
@@ -120,9 +120,9 @@ function chainStepFail(o,offline){
 function chainTick(dt,offline){
   const O=S.orders; if(!O) return; const ch=O.chain;
   if(ch&&ch.state==='offer'&&S.time>=ch.expires){O.chain=null;O.chLast=ch.k;O.chNext=S.time+90;chSig='';return;}
-  if(ch&&ch.state==='run'&&!chActOf(ch)){   // damaged save: the running step went missing → start it again, or end the project
-    if(O.acts.length<ordSlots()){const pv=ch.step?ch.steps[ch.step-1]:null,P=chPlanAll(ch.steps.map(x=>x.item),ch.step,pv?pv.amt*price(pv.item):0,pv?pv.reward:0);P.forEach((x,j)=>Object.assign(ch.steps[ch.step+j],{amt:x.amt,dur:x.dur,reward:x.reward}));ch.bonus=chBonus(ch);O.acts.push(chStepOrder(ch,ch.step));}
-    else {O.chain=null;O.chNext=S.time+120;} chSig=''; return;}
+  if(ch&&ch.state==='run'&&!chActOf(ch)){   // damaged save: the running step went missing → start it again (v2.64: in the project's own slot)
+    {const pv=ch.step?ch.steps[ch.step-1]:null,P=chPlanAll(ch.steps.map(x=>x.item),ch.step,pv?pv.amt*price(pv.item):0,pv?pv.reward:0);P.forEach((x,j)=>Object.assign(ch.steps[ch.step+j],{amt:x.amt,dur:x.dur,reward:x.reward}));ch.bonus=chBonus(ch);O.acts.push(chStepOrder(ch,ch.step));}
+    chSig=''; return;}
   if(offline||ch) return;
   if(!(O.chNext>0)){O.chNext=S.time+90;return;}
   if(S.time>=O.chNext&&chainsOpen()){if(!offerChain()) O.chNext=S.time+60;}
@@ -169,7 +169,7 @@ function chainLive(){
   if(ch.state==='offer'){
     bar.style.width=Math.max(0,(ch.expires-S.time)/CH_OFFER_SEC*100)+'%'; chip.textContent='Offer ends in '+fmtTime(Math.max(0,ch.expires-S.time));
     const tot=ch.steps.reduce((a,s)=>a+s.reward,0)+ch.bonus;
-    const t=`Each delivered order unlocks the next, bigger one in the same slot. Later amounts follow your output when they unlock. Whole project ≈ <b>🪙${fmt(tot)}</b>.`;
+    const t=`It runs in its own slot, next to your client orders. Each delivered order unlocks the next, bigger one. Later amounts follow your output when they unlock. Whole project ≈ <b>🪙${fmt(tot)}</b>.`;
     if(tx._t!==t){tx.innerHTML=t;tx._t=t;} return;}
   const o=chActOf(ch); if(!o) return;
   const f=(ch.step+Math.min(1,o.got/o.amt))/n; bar.style.width=(f*100).toFixed(1)+'%';

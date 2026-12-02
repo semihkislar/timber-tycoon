@@ -23,7 +23,8 @@ OLD=BASE+'releases/v2.57/index.html'
 CLEAR='if(!sessionStorage.getItem("_c")){sessionStorage.setItem("_c","1");try{localStorage.clear()}catch(e){}}'
 SEED='(()=>{let s=256;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};})();'
 QUIET=r'''()=>{S.events=[];S.nextEvent=1e15;S.fires={};S.fireCool=1e15;if(S.orders){S.orders.next=1e15;S.orders.chNext=1e15;}if(S.mish)S.mish.next=1e15;S.prefs.autoFocus=false;if(S.ob)S.ob.st="skip";if(S.wx){S.wx.w="clear";S.wx.next=1e15;}if(typeof ntClear==="function")ntClear();document.querySelectorAll(".toast,.modal-bg").forEach(e=>e.remove());}'''
-EARLY=r'''(()=>{const __t=Date.now();Date.now=()=>__t;let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
+EARLY=r'''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; the rest of the opening must match */
+  const __t=Date.now();Date.now=()=>__t;let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
   window.toast=()=>{};window.save=()=>{};window.sfx=()=>{};
   S.coins=50;S.totalEarned=0;S.time=0;S.legacy=0;S.runCS=1;S.upgrades={};if(S.ob)S.ob.st="skip";
   if(S.forest){S.forest.m=1200;S.forest.y=0;S.forest.s=0;S.forest.st=0;}
@@ -41,7 +42,7 @@ SHOW=r'''()=>{'''+QUIET+r'''
   for(const id of ["sawmill","chipper","framer"]){if(S.buildings[id]){S.buildings[id].lvl=Math.max(4,S.buildings[id].lvl);S.buildings[id].on=true;}}
   S.town.made=250000;townStage();S.town.best=Math.max(6,S.town.best||0);S.town.seen=6;
   TT.setClock&&TT.setClock(10*60);S.wx.w="clear";S.wx.next=1e15;
-  const p=P(38.35,37.2,8);const c=scene.cam;c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=Math.min(c.maxZ,Math.max(c.fitZ*2.2,1.1));
+  const p=P(38.35+(typeof TOWN_D==='number'?TOWN_D:0),37.2+(typeof TOWN_D==='number'?TOWN_D:0),8);const c=scene.cam;c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=Math.min(c.maxZ,Math.max(c.fitZ*2.2,1.1));
   if(typeof closeSheet==="function") closeSheet();
   TT.render();
 }'''
@@ -148,7 +149,7 @@ def arm_view(pg):
       if(S.town){S.town.made=250000; if(typeof townStage==="function") townStage(); S.town.seen=6;}
       S.events=[]; S.nextEvent=1e15; if(S.mish) S.mish.next=1e15;
       S.wx.w="clear"; S.wx.next=1e15; if(TT.setClock) TT.setClock(10*60); if(S.ob) S.ob.st="skip";
-      const q=P(38.3,38.4,0); const c=scene.cam; c.fly=null; c.x=c.tx=q[0]; c.y=c.ty=q[1];
+      const q=P(38.3+(typeof TOWN_D==='number'?TOWN_D:0),38.4+(typeof TOWN_D==='number'?TOWN_D:0),0); const c=scene.cam; c.fly=null; c.x=c.tx=q[0]; c.y=c.ty=q[1];
       c.z=c.tz=Math.min(c.maxZ, Math.max((c.fitZ||0.4)*1.55, 0.9));
       for(let i=0;i<24;i++) stepScene(1/30);
     }''')
@@ -204,7 +205,7 @@ with sync_playwright() as p:
     roof=E(pg, r'''()=>{
       scene.visible=false;
       const cv=document.getElementById("scene"); const g=cv.getContext("2d");
-      const cam=scene.cam, p=P(38.35,40.8,8);
+      const cam=scene.cam, p=P(38.35+(typeof TOWN_D==='number'?TOWN_D:0),40.8+(typeof TOWN_D==='number'?TOWN_D:0),8);
       cam.fly=null; cam.x=cam.tx=p[0]; cam.y=cam.ty=p[1];
       cam.z=cam.tz=Math.min(cam.maxZ, Math.max(cam.fitZ*3.4, 1.6));
       S.town.made=250000; townStage(); S.town.seen=6; S.wx.w="clear"; S.wx.next=1e15;
@@ -398,13 +399,13 @@ with sync_playwright() as p:
       S.town.made=250000; townStage(); S.town.seen=6; TT.setClock(10*60); S.wx.w="clear"; S.wx.next=1e15; fitCamera(true); TT.render();}''')
     paint(pg, 3); shot_clean(pg)
     pg.screenshot(path=shot_path('desktop.png'))
-    E(pg, r'''()=>{TT.setClock(10*60);S.wx.w="clear";S.wx.next=1e15;const c=scene.cam,p=P(38.55,39.1,0);c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=Math.min(c.maxZ,c.fitZ*3.3);TT.render();}''')
+    E(pg, r'''()=>{TT.setClock(10*60);S.wx.w="clear";S.wx.next=1e15;const c=scene.cam,p=P(38.55+(typeof TOWN_D==='number'?TOWN_D:0),39.1+(typeof TOWN_D==='number'?TOWN_D:0),0);c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=Math.min(c.maxZ,c.fitZ*3.3);TT.render();}''')
     paint(pg, 3); shot_clean(pg)
     pg.screenshot(path=shot_path('desktop-town.png'))
     E(pg, r'''()=>{TT.setClock(21*60+20);S.wx.w="clear";S.wx.next=1e15;TT.render();}''')
     paint(pg, 4); shot_clean(pg)
     pg.screenshot(path=shot_path('desktop-town-night.png'))
-    E(pg, r'''()=>{scene.t=18; TT.setClock(10*60); S.wx.w="clear"; const c=scene.cam,p=P(38.15,36.4,8); c.fly=null; c.x=c.tx=p[0]; c.y=c.ty=p[1]; c.z=c.tz=Math.min(c.maxZ, Math.max(c.fitZ*3.1,1.4)); TT.render();}''')
+    E(pg, r'''()=>{scene.t=18; TT.setClock(10*60); S.wx.w="clear"; const c=scene.cam,p=P(38.15+(typeof TOWN_D==='number'?TOWN_D:0),36.4+(typeof TOWN_D==='number'?TOWN_D:0),8); c.fly=null; c.x=c.tx=p[0]; c.y=c.ty=p[1]; c.z=c.tz=Math.min(c.maxZ, Math.max(c.fitZ*3.1,1.4)); TT.render();}''')
     paint(pg, 3); shot_clean(pg)
     pg.screenshot(path=shot_path('town.png'))
     ok(all(os.path.getsize(shot_path(n))>8000 for n in ('desktop.png','town.png','desktop-town.png','desktop-town-night.png')), 'desktop, town close-up, and day/night town shots were written')

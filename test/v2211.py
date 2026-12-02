@@ -33,7 +33,7 @@ with sync_playwright() as p:
     ok(all(r[k]['side']=='P' for k in p3),'all five premium workshops are Phase 3 lots')
     ok(min(r[k]['v0'] for k in p1)>0 and max(r[k]['v1'] for k in p2)<0,'row I right of the lane, row II left of it')
     ok(max(r[k]['v1'] for k in p3)<min(r[k]['v0'] for k in p2)-3,f"row III sits beyond row II with a clear gap ({max(r[k]['v1'] for k in p3):.2f} < {min(r[k]['v0'] for k in p2):.2f})")
-    cv=[(r[k]['v0']+r[k]['v1'])/2 for k in p3]; ok(max(cv)-min(cv)<.01,f'row III lots share one centre line (parallel row) {cv}')
+    cv=[(r[k]['v0']+r[k]['v1'])/2 for k in p3]; ok(len({round(x,2) for x in cv})==2,f'row III lots stand on two centre lines (v2.64: two staggered columns) {cv}')
     us=[r[k]['u'] for k in p3]; ok(us==sorted(us),'row III runs in unlock order down the lane (gift box → … → showroom)')
     ok(min(us)>=min(r[k]['u'] for k in p2)-1 and max(us)<=max(r[k]['u'] for k in p2)+4,f'row III spans the same stretch as row II ({us})')
     E(pg,CLEAN+"S.buildings.peeler.lvl=0")
@@ -42,7 +42,7 @@ with sync_playwright() as p:
     ok(not ov,f'no lot boxes overlap ({ov})')
     r=E(pg,"""(()=>{const inR=(i,j)=>inPremRow(i,j,.3);return {trees:scene.trees.filter(t=>inR(t.i,t.j)).length,dyn:scene.dynTrees.filter(t=>inR(t.i,t.j)).length,
       deco:scene.deco.filter(d=>inR(d.i,d.j)).length,zone:zoneAt(PREM.ci,PREM.cj),lots:PREM_BLD.every(b=>inPremRow(LOTS[b.id].ci,LOTS[b.id].cj)&&zoneAt(LOTS[b.id].ci,LOTS[b.id].cj)==='prem'),
-      dock:zoneAt(PDOCK.ci,PDOCK.cj),road:zoneAt(27,PROAD_J),land:inPremRow(LANDINGS.L.i,LANDINGS.L.j,.5),jl:scene.dynTrees.filter(t=>zoneTrees('L').includes(t)&&inR(t.i,t.j)).length,
+      dock:zoneAt(PDOCK.ci,PDOCK.cj),road:zoneAt(PDOCK.ci+3,PROAD_J),land:inPremRow(LANDINGS.L.i,LANDINGS.L.j,.5),jl:scene.dynTrees.filter(t=>zoneTrees('L').includes(t)&&inR(t.i,t.j)).length,
       jz:zoneTrees('L').length};})()""")
     ok(r['trees']==0 and r['dyn']==0 and r['deco']==0,f'row III is cleared of trees and verge deco ({r})')
     ok(r['zone']=='prem' and r['lots'] and r['dock']=='prem' and r['road']=='prem','row, dock and access road are premium ground')

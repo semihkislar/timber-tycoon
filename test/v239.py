@@ -50,7 +50,8 @@ HOOK='''{gain:()=>pendingSeeds(),cur:()=>S.seeds,prestige:()=>doPrestige(),
  hold:()=>{const C=window._cs;const us=BUILDINGS.filter(b=>b.inp.plywood&&S.buildings[b.id].lvl&&S.buildings[b.id].on&&bldUnlocked(b.id)&&!surplusIn(b.id,'plywood'));
    if(us.length) C.a.push(us.some(b=>bstat[b.id]&&bstat[b.id].lim==='plywood'&&bstat[b.id].f<.95)?1:0);return false;}}'''
 EXTRA='''(()=>{const a=window._cs.a,h=a.slice(a.length>>1);return {ply:h.length?h.reduce((s,v)=>s+v,0)/h.length:0,cs:cs(),mill:S.buildings.plymill.lvl};})()'''
-EARLY='''(()=>{let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};S.coins=50;if(S.ob) S.ob.st='skip';
+EARLY='''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; the rest of the opening must match */
+  let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};S.coins=50;if(S.ob) S.ob.st='skip';
  const want=['sawmill','chipper','kiln','carpentry','peeler','pellet','paper','furniture'];
  for(let k=0;k<14400;k++){if(k%4==0){TT.buyCollector('lumberjack',1);if(S.collectors.lumberjack>=10) TT.buyCollector('chainsaw',1);if(S.collectors.chainsaw>=10) TT.buyCollector('truck',1);
    for(const id of want) TT.buyBuilding(id,1);}S.wx.next=1e15;tick(.5,false);}

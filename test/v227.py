@@ -52,7 +52,8 @@ with sync_playwright() as p:
       for(const k in o) o[k].sort((a,b)=>a.u-b.u);return o;})()""")
     for side,name in [('R','Phase 1'),('L','Phase 2'),('P','Phase 3')]:
         L=col[side]; vs=[x['v'] for x in L]
-        ok(max(vs)-min(vs)<.01,f"{name} is one straight column ({[x['id'] for x in L]})")
+        if side=='P': ok(len({round(v,2) for v in vs})==2,f"{name} is two straight columns (v2.64) ({[x['id'] for x in L]})")
+        else: ok(max(vs)-min(vs)<.01,f"{name} is one straight column ({[x['id'] for x in L]})")
         ok(all(L[k]['u']<L[k+1]['u'] for k in range(len(L)-1)),f"{name} runs down the screen")
     ok([x['id'] for x in col['R']][:4]==['sawmill','chipper','kiln','peeler'],f"Phase 1 in chain / unlock order top → bottom: {[x['id'] for x in col['R']]}")
     ok(all(col['R'][k]['cost']<col['R'][k+1]['cost'] for k in range(3)),'Phase 1: every newer building sits further down')
@@ -88,8 +89,8 @@ with sync_playwright() as p:
             else: continue
             break
     ok(not hits,f"{len(paths)} vehicle paths stay clear of every building ({hits[:6]})")
-    r=E(pg,"""(()=>{const d=dockDrop();return {u:d[0]+d[1],ku:LOTS.kiln.ci+LOTS.kiln.cj,pu:LOTS.peeler.ci+LOTS.peeler.cj};})()""")
-    ok(r and r['ku']<r['u']<r['pu'],f"dock forklifts use the Kiln–Peeler aisle ({r})")
+    r=E(pg,"""(()=>{return {u:DOCK_AISLE,ku:LOTS.chipper.ci+LOTS.chipper.cj+LS_H,pu:LOTS.kiln.ci+LOTS.kiln.cj-LS_H};})()""")
+    ok(r and r['ku']<r['u']<r['pu'],f"dock forklifts cross in the Chipper–Kiln aisle (v2.64) ({r})")
     # ---------------- camera, chips, flow ----------------
     r=E(pg,"""(()=>{const B=CAM_WORLD,o=[];for(const j of JUMPS){const [x,y]=j.pt();if(x<B.x0||x>B.x1||y<B.y0||y>B.y1) o.push(j.id);}
       for(const id of ['office','build','dock']){const L=id==='office'?OFFICE:id==='build'?BYZ:DOCK;const [x,y]=P(L.ci,L.cj);if(x<B.x0||x>B.x1||y<B.y0||y>B.y1) o.push('lot:'+id);}return o;})()""")

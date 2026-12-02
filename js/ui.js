@@ -209,7 +209,7 @@ function updateBuildingSheet(){
   if(b.id==='sawmill'&&sawByLogs()){   // v2.20.1: the first Sawmill is built with logs, with a progress bar
     const have=Math.min(S.res.logs,SAW_LOGS),lh=`🔨 Build<small>🪵 ${fmt(Math.floor(have))} / ${SAW_LOGS} logs</small>`;if(bb._h!==lh){bb.innerHTML=lh;bb._h=lh;}
     bb.disabled=!sawLogsOk();$('bpPbar').style.width=(have/SAW_LOGS*100).toFixed(0)+'%';}
-  updateStorageBlock(b); if(typeof updateBldSpec==='function') updateBldSpec(b); updateBldMgr(b); if(typeof updateBldBy==='function') updateBldBy(b); updateBldWs(b);
+  updateStorageBlock(b); if(typeof updateBldSpec==='function') updateBldSpec(b); updateBldMgr(b); if(typeof updateBldBy==='function') updateBldBy(b); updateBldWs(b); if(typeof bfUpdate==='function') bfUpdate(b);
 }
 function cycleBuilding(d){
   if(!sheetBld) return; let i=BUILDINGS.findIndex(b=>b.id===sheetBld);

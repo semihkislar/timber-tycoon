@@ -1,6 +1,6 @@
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.63';
+const VERSION='2.64';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -315,7 +315,7 @@ const ACH=[
   {id:'fix5',g:'sys',t:'bronze',e:'🔩',n:'Quick Fix',d:'Use Repair now 5 times',p:()=>[achMish('repairs'),5]},
   {id:'guard',g:'sys',t:'silver',e:'💂',n:'Night Watch',d:'Have the night guard stop a theft',p:()=>[achMish('dodged'),1]},
   {id:'ins3',g:'sys',t:'gold',e:'🛡️',n:'Fully Covered',d:'Insurance Lv 3',p:()=>[(S.mish&&S.mish.ins)||0,3]},
-  {id:'slots3',g:'sys',t:'silver',e:'📋',n:'Full Board',d:'Run 3 client orders at once',p:()=>[(S.orders&&S.orders.acts&&S.orders.acts.length)||0,3]},
+  {id:'slots3',g:'sys',t:'silver',e:'📋',n:'Full Board',d:'Run 3 client orders at once',p:()=>[typeof ordBusy==='function'?ordBusy():0,3]},
   {id:'order50',g:'sys',t:'gold',e:'🏅',n:'Preferred Supplier',d:'Complete 50 client orders',p:()=>[(S.orders&&S.orders.done)||0,50]},
   {id:'ship10',g:'sys',t:'silver',e:'🚢',n:'Export Desk',d:'Complete 10 export contracts',p:()=>[(S.ship&&S.ship.stats&&S.ship.stats.contracts)||0,10]},
   {id:'train1',g:'sys',t:'bronze',e:'🎓',n:'Night School',d:'Finish a staff training',p:()=>[(S.staff&&S.staff.trained)||0,1]},
@@ -380,7 +380,7 @@ function freshState(keep){
     planters:{planter:1,team:0,nursery:0,sdrone:0},forest:{m:1200,y:0,s:0,st:0,eff:1,warn:0,D:0},forestLife:{planted:0},prefs:{autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},power:{lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}},mish:{next:0,ins:0,broke:{},log:[],stats:{n:0,dodged:0,lost:0,repairs:0}},staff:{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false},
     builders:{lvl:0,on:true,plan:'ms',budget:.25,off:{},jobs:[],stats:{lv:0,spent:0,jobs:0},seq:0,cool:0},
     ship:{dock:1,fork:2,fspd:0,crane:0,bays:[],contract:null,offer:null,nextOffer:40,stats:{trucks:0,contracts:0,bonus:0,failed:0}},
-    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
+    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},yard:{lvl:0,sell:true,sold:0,earned:0},vil:{req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
    
     bp:{act:0,slots:[null,null,null],run:true,budget:.5,cool:0,stats:{steps:0,spent:0,lv:0,full:0,saved:0},r:{staff:{},set:0,done:0,t0:0}}};   // v2.35 Replant Blueprints (plans kept through Replant)   // v2.30 logistics (Forklift Depot level; v2.31 belt levels per link; v2.32 Drone Port level; rebuilt after a Replant)
     // v2.17 line specialisations   // v2.7: one free planter, a full forest
@@ -513,7 +513,10 @@ function sanitizeState(s){
   if(s.collectors&&typeof s.collectors==='object') for(const k in s.collectors) s.collectors[k]=Math.max(0,Math.floor(+s.collectors[k]||0));
   if(!s.logi||typeof s.logi!=='object'||Array.isArray(s.logi)) s.logi={fk:0};s.logi.fk=Math.max(0,Math.min(10,Math.floor(+s.logi.fk||0)));   // v2.30
   {const b=s.logi.belt&&typeof s.logi.belt==='object'&&!Array.isArray(s.logi.belt)?s.logi.belt:{},o={};for(const k of ['sawmill','chipper','peeler','beamsaw']) o[k]=Math.max(0,Math.min(10,Math.floor(+b[k]||0)));s.logi.belt=o;}   // v2.31 belts (v2.30 saves have none)
-  s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));   // v2.32 Drone Port (v2.31 saves have none)
+  s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));
+   // v2.32 Drone Port (v2.31 saves have none)
+  if(typeof yardNorm==='function') yardNorm(s);   // v2.64 Log Yard levels (older saves have none)
+  if(typeof vilNorm==='function') vilNorm(s);   // v2.64 village requests and services
   if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village. v2.61: the stage follows s.runCS, not the run still in S
   return s;
 }
@@ -533,6 +536,7 @@ function computeMods(){
   if(S.ship&&S.ship.dock>1) m.priceAll*=1+.02*(S.ship.dock-1);   // v2.13 export premium (shipping dock)
   if(typeof staffDockPrem==='function') m.priceAll*=1+staffDockPrem();   // v2.14 dock workers
   if(typeof applySpecMods==='function') applySpecMods(m);   // v2.17 master-craft lines
+  if(typeof vilApply==='function') vilApply(m);   // v2.64 village services
   m.ach=1+ACH_BONUS*achCount();
   m.rep=(typeof rpApply==='function'?rpApply(m):1+0.1*S.seeds)*m.ach;   // v2.18 Forest Legacy (js/replant.js)
   return m;
@@ -544,7 +548,7 @@ function saleValue(k){return canSell(k)?price(k):0;}
 /* Log Yard: holds ~3 min of collection (at least 600 × forest value). When it is full the collectors stop felling
    (nothing is wasted, the forest is spared). v2.61: the 600-log floor follows cs(), so a replanted tap is not bigger than the yard.
    At ×1 the floor is still 600, and a crew whose rate already exceeds it is unchanged. */
-function logCap(){return Math.max(600*cs(),logRatePot()*180);}
+function logCap(){const m=typeof yardMul==='function'?yardMul():1;return Math.max(600*cs()*m,logRatePot()*(typeof yardSecs==='function'?yardSecs():180));}   // v2.64: 10 min of output, more with Log Yard levels (js/yard.js)
 function yardRun(){return S&&isFinite(S.yardRun)?S.yardRun:1;}
 function yardFull(){return yardRun()<.95;}
 /* v2.40 Log Yard overflow: when the yard is full, the logs the collectors (and taps) bring in on top of it are no longer wasted.
@@ -555,8 +559,8 @@ function yardFull(){return yardRun()<.95;}
       up to the plant's normal fuel need, so it never runs bigger than before; the pellets and charcoal it saves are sold or used.
    Only what neither sink takes is lost, and only then do collectors idle (S.yardRun counts the logs that found a use). */
 const OVF_CHIP=.5;
-const YOVF={chip:0,pow:0,chips:0,w:0,in:0};   // smoothed rates per second (UI only; not saved)
-let ovfTap=0, ovfLast={chip:0,pow:0,chips:0,w:0};   // taps on a full yard wait here for the next tick · last tick's split (tests)
+const YOVF={chip:0,pow:0,chips:0,w:0,in:0,sell:0};   // smoothed rates per second (UI only; not saved)
+let ovfTap=0, ovfLast={chip:0,pow:0,chips:0,w:0,sell:0};   // taps on a full yard wait here for the next tick · last tick's split (tests)
 function ovfChipOk(){const st=S.buildings.chipper;return !!(st&&st.lvl&&st.on&&!onFire('chipper')&&!(typeof mishPaused==='function'&&mishPaused('chipper')));}
 /* overflow logs per second the Chipper's chute can take (0 when it is not built, off, on fire or broken down) */
 function ovfChipCap(){return ovfChipOk()?OVF_CHIP*BMAP.chipper.inp.logs*bSpeed('chipper')*bInMult('chipper'):0;}
@@ -564,7 +568,7 @@ function ovfChipCap(){return ovfChipOk()?OVF_CHIP*BMAP.chipper.inp.logs*bSpeed('
 function ovfChipYield(){return BMAP.chipper.out.chips/(BMAP.chipper.inp.logs*bInMult('chipper'))*bOutK('chipper','chips');}
 /* overflow logs per second the power plant can burn (its whole fuel need, in logs) */
 function ovfPowCap(){if(typeof pwLvl!=='function'||!pwLvl()||S.power.on===false||pwLogMode()==='off') return 0;return pwNeed().total/PW_LOG_FUEL;}
-function ovfSinks(){return {chip:ovfChipCap()>0,pow:ovfPowCap()>0};}
+function ovfSinks(){return {chip:ovfChipCap()>0,pow:ovfPowCap()>0,sell:typeof yardSellOn==='function'&&yardSellOn()};}   // v2.64: scrap sale
 function ovfActive(){return YOVF.chip+YOVF.pow>1e-9&&(yardFull()||YOVF.in>1e-9);}
 /* the chute step, called from tick() after production (so chip storage room is known) */
 function ovfToChipper(n,dt,caps){if(!(n>0)) return [0,0];const cap=ovfChipCap()*dt;if(!(cap>0)) return [0,0];const y=ovfChipYield();if(!(y>0)) return [0,0];
@@ -737,15 +741,16 @@ function tick(dt,offline){
   if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'pri');   // v2.37: a signed seasonal contract loads its share before the boiler
   let ovC=[0,0];if(ovf>1e-12){ovC=ovfToChipper(ovf,dt,caps);ovf-=ovC[0];if(ovC[1]>0) fl.chips.p+=ovC[1];}   // v2.40 overflow → the Wood Chipper's chute
   if(typeof powerTick==='function') powerTick(demand,dt,fl,frac,ovf);   // v2.10: the power plant takes its fuel before auto-sell (v2.40: overflow logs first)
-  {const ovP=typeof pwOvfLogs==='number'?pwOvfLogs:0;ovf=Math.max(0,ovf-ovP);fl.logs.w=ovf;   // v2.40: only what neither sink took is lost
-    const used=ovC[0]+ovP,f=lr>1e-12?Math.min(1,(acc+Math.min(ovCol,used))/lr):(S.res.logs>=logCap()-1e-9&&!(used>0)?0:1);   // collectors' logs count first, taps after
+  let ysc=0;{const ovP=typeof pwOvfLogs==='number'?pwOvfLogs:0;ovf=Math.max(0,ovf-ovP);
+    const ys=typeof yardScrap==='function'?yardScrap(ovf,demand.logs,dt):[0,0];ovf-=ys[0];ysc=ys[1];fl.logs.w=ovf;   // v2.40: only what neither sink took is lost (v2.64: the rest is sold as scrap)
+    const used=ovC[0]+ovP+ys[0],f=lr>1e-12?Math.min(1,(acc+Math.min(ovCol,used))/lr):(S.res.logs>=logCap()-1e-9&&!(used>0)?0:1);   // collectors' logs count first, taps after
     S.yardRun=yardRun()+(f-yardRun())*Math.min(1,dt/2);if(S.yardRun>.999&&f>=1) S.yardRun=1;
-    ovfLast={chip:ovC[0],pow:ovP,chips:ovC[1],w:ovf};
-    if(!offline){const a=Math.min(1,dt/1.5);YOVF.chip+=(ovC[0]/dt-YOVF.chip)*a;YOVF.pow+=(ovP/dt-YOVF.pow)*a;YOVF.chips+=(ovC[1]/dt-YOVF.chips)*a;YOVF.w+=(ovf/dt-YOVF.w)*a;YOVF.in+=((ovCol+tap)/dt-YOVF.in)*a;
+    ovfLast={chip:ovC[0],pow:ovP,chips:ovC[1],w:ovf,sell:ys[0]};
+    if(!offline){const a=Math.min(1,dt/1.5);YOVF.chip+=(ovC[0]/dt-YOVF.chip)*a;YOVF.pow+=(ovP/dt-YOVF.pow)*a;YOVF.chips+=(ovC[1]/dt-YOVF.chips)*a;YOVF.w+=(ovf/dt-YOVF.w)*a;YOVF.sell+=(ys[0]/dt-YOVF.sell)*a;YOVF.in+=((ovCol+tap)/dt-YOVF.in)*a;
       for(const k in YOVF) if(YOVF[k]<1e-9) YOVF[k]=0;}
     else if(offlineAcc){offlineAcc.ovf=(offlineAcc.ovf||0)+used;}}
-  orderCollect(demand,dt,offline,pend); dailyCollect(demand,dt,offline,pend); if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'sur'); tradeCollect(demand,dt,pend); priRateTick(dt); researchTick(dt); if(!offline&&typeof rpTick==='function'&&(S.time%5)<dt) rpTick();
-  let earned=0;const sold=SOLD_TMP;for(const k in sold) sold[k]=0;
+  orderCollect(demand,dt,offline,pend); dailyCollect(demand,dt,offline,pend); if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'sur'); tradeCollect(demand,dt,pend); if(typeof vilCollect==='function') vilCollect(demand,dt,offline); priRateTick(dt); researchTick(dt); if(!offline&&typeof rpTick==='function'&&(S.time%5)<dt) rpTick();
+  let earned=ysc;const sold=SOLD_TMP;for(const k in sold) sold[k]=0;
   for(const r of RES){
     if(!S.autosell[r.id]||!canSell(r.id)) continue;
     const reserve=((dHi[r.id]+(loUsed[r.id]||0)*1.05)/dt)*Math.max(BUFFER_SEC,dt*1.5);   // v2.33: a surplus consumer only reserves what it actually used (an idle Panel Press must not hoard planks)
@@ -766,7 +771,7 @@ function tick(dt,offline){
   }
   if(typeof byTick==='function') byTick(dt,offline);   // v2.12: construction crews
   if(typeof bpTick==='function') bpTick(dt,offline);   // v2.35: blueprint restore queue
-  orderTick(dt,offline); dailyTick(dt,offline); if(typeof scTick==='function') scTick(dt,offline); tradeTick(dt,offline);
+  orderTick(dt,offline); dailyTick(dt,offline); if(typeof scTick==='function') scTick(dt,offline); tradeTick(dt,offline); if(typeof vilTick==='function') vilTick(dt,offline);
   S.events=S.events.filter(e=>e.ends>S.time);
   if(offline){ if(S.nextEvent<S.time) S.nextEvent=S.time+60; }
   else if(S.time>=S.nextEvent){ triggerEvent(); S.nextEvent=S.time+90+Math.random()*90; }
@@ -903,6 +908,7 @@ function doPrestige(){
   keep.ship=typeof shKeep==='function'?shKeep():S.ship;   // v2.13: docks, forklifts and crane are kept through Replant
   {const B=S.builders||{};keep.builders={lvl:B.lvl||0,on:B.on!==false,plan:B.plan||'ms',budget:B.budget||.25,off:Object.assign({},B.off||{}),jobs:[],stats:Object.assign({lv:0,spent:0,jobs:0},B.stats||{}),seq:B.seq||0,cool:0};}   // v2.12: the yard stays built, jobs are dropped
   keep.bp=typeof bpKeep==='function'?bpKeep():S.bp;   // v2.35: blueprints stay, the run's restore progress starts over
+  if(typeof vilFresh==='function'){const v=S.vil||{},k=vilFresh();k.gwLife=+v.gwLife||0;k.done=+v.done||0;k.failed=+v.failed||0;k.earned=+v.earned||0;keep.vil=k;}   // v2.64: requests, goodwill and services reset; lifetime counters stay
   keep.town={made:0,stage:0,best:(S.town&&isFinite(+S.town.best)?Math.max(0,Math.min(6,Math.floor(+S.town.best))):0),seen:0};   // v2.55: the village resets, the best stage stays for trophies
   // v2.62: research capstones are not copied. freshState starts S.cap at {}, so the next run picks again.
   S=freshState(keep); rpStartRun(); M=computeMods(); if(typeof bpStartRun==='function') bpStartRun();   // v2.18: Seed Shop start bonuses, fresh run goals

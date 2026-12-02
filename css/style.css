@@ -1108,3 +1108,25 @@ h4 small{font-weight:600;font-size:11px;color:var(--ink2);text-transform:none;le
   #orderCard.offer.mini .oc-btns .btn{min-height:40px;padding:6px 10px}
   #orderCard.offer.mini #ocNo{font-size:0;width:40px;padding:6px 0}#orderCard.offer.mini #ocNo::after{content:'✕';font-size:16px}
 }
+.yard-sell{display:flex;gap:8px;align-items:center;font-size:12.5px;margin:6px 2px 2px;color:#6b4a26}
+.yard-sell input{width:18px;height:18px;flex:none}
+.vil-box h4 .vil-gw{float:right;font-weight:800;color:#8a5a1e;font-size:12px}
+.vil-card .oc-e.big{font-size:26px}
+/* v2.64 building Flow tab */
+#bpMain.fl-mode #bpTabs{display:flex}
+#bpMain.fl-mode>*:not(#bpTabs):not(#bpFl):not(#bpMs):not(#bpStatus){display:none!important}
+.bfl h4{margin:8px 2px 4px}
+.bf-row{background:#fffaf0;border:1.5px solid var(--line);border-radius:12px;padding:7px 9px;margin-bottom:6px}
+.bf-row.short{border-color:#ff9c84;background:#fff1ea}
+.bf-h{display:flex;align-items:center;gap:6px;font-size:13.5px}.bf-h span{margin-left:auto;font-weight:800;color:#5a3418}
+.bf-h svg{width:20px;height:20px}
+.bf-row .bar{height:7px;margin:4px 0 2px}
+.bf-st{display:block;color:#8a7558;font-size:11.5px;margin-bottom:3px}
+.bf-src{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 0;border-top:1px dashed rgba(160,120,70,.25)}
+.bf-src small{color:#8a7558}.bf-src.off{color:#8a7558}
+.bf-src .chip{font-size:10.5px;padding:1px 6px}
+.bf-src .sw{margin-left:auto}
+.bf-go{margin-left:auto;min-height:32px;border:1.5px solid #d9b77a;background:#fff3dc;border-radius:9px;font-weight:800;font-size:11.5px;padding:3px 9px;cursor:pointer;color:var(--ink)}
+@media (max-width:520px){.bf-go{min-height:36px}}
+#bpFlGo{margin-right:6px}#bpFlGo+#bpWsGo{margin-left:0}
+@media (max-width:520px){#bpFlGo .wl,#bpWsGo .wl{display:none}#bpFlGo,#bpWsGo{padding:6px 9px;min-width:44px}}   /* v2.64: two chips + the switch fit a 390 px phone */

@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.63-6b8e23" alt="version 2.63">
+  <img src="https://img.shields.io/badge/version-2.64-6b8e23" alt="version 2.64">
   <img src="https://img.shields.io/badge/platform-browser%20%7C%20mobile%20%7C%20PWA-8b5a2b" alt="platform">
   <img src="https://img.shields.io/badge/no%20install-play%20in%20browser-2e7d32" alt="no install">
 </p>
 
 <p align="center">
-  <a href="https://semihkislar.github.io/timber-tycoon/"><img src="screenshots/highlights/desktop.png" alt="Timber Tycoon v2.63: the late-game factory" width="900"></a>
+  <a href="https://semihkislar.github.io/timber-tycoon/"><img src="screenshots/highlights/desktop.png" alt="Timber Tycoon v2.64: the late-game factory" width="900"></a>
 </p>
 
 No download or account needed. It runs in any modern browser, plays well on phones, and can be installed as an app
@@ -30,14 +30,16 @@ No download or account needed. It runs in any modern browser, plays well on phon
 
 ## ✨ Highlights
 
-### New in v2.63: A focus for each foreman, and a Plant Manager
-A phase foreman still speeds that column, from +5% at skill 5 to +10% at skill 10. On the Team card you can switch them to Thrift (the column uses less input, and output stays put) or Safety (fewer fires and shorter breakdowns in that column). The first switch each run is free. Once all three phases have a foreman, a skill-10 worker can become Plant Manager and give the Research Lab +3% speed. The team, the foremen and the Plant Manager stay when you Replant. Logs are still not for sale.
+### New in v2.64: Room to play
+The rows of Phases I and II stand 7 tiles apart instead of 5, and Phase 3 spreads over two staggered columns, so the factory has room to breathe. The Log Yard holds 10 minutes of logs (up to an hour with its own levels) and sells overflow as scrap instead of idling the crews. A client project has its own slot, and a delivered seasonal contract brings the next buyer. The village by the south gate asks for your goods and pays in goodwill for three village services. Every building has a 📊 Flow tab: where its inputs come from, where its goods go, and when the next level pays back.
 
-<img src="screenshots/history/v2.63/focus.png" alt="The Team card with a Thrift focus on the Phase 1 foreman" width="720">
+<img src="screenshots/history/v2.64/phase3.png" alt="Phase 3 in two staggered columns beside the wider Phase 1 and 2 rows" width="720">
+<img src="screenshots/history/v2.64/flow.png" alt="The Flow tab of the Sawmill: logs in, planks out to Carpentry, an order and a village request" width="720">
 
 ### Recent releases
 | Version | Feature | What it does |
 |---|---|---|
+| **v2.63** | 🧢 **A focus for each foreman** | A phase foreman can switch from Speed to Thrift (less input) or Safety (fewer fires and shorter breakdowns). With a foreman in every phase, a skill-10 worker can become Plant Manager. |
 | **v2.62** | 🎓 **Research specialist capstones** | At Tier V, each branch offers two specialisations. The first pick of a branch is free, it lasts for this run, and a Replant clears it so you choose again. |
 | **v2.61** | 💰 **Prices that survive a Replant** | A storm, an empty Log Yard, a shipping truck, a vessel hold and the village's house-kit counts follow forest value. On a first run they are the old numbers. |
 | **v2.60** | 📍 **Find the village** | Town is on the location list from the first minute. The Market line opens it too. An empty lot shows foundations and a kit sign, and a stage-up toast has a Look button that does not move the camera on its own. |

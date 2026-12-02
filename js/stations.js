@@ -90,10 +90,10 @@ function bldNextCost(id){const st=S.buildings[id],b=BMAP[id];return bulkCost(b.c
 
 /* ---------- UI: building sheet tabs (Overview | 🛠 Workstations) ---------- */
 let bpTabSel='ov', wsSig='';
-function bpTab(t){bpTabSel=t==='ws'?'ws':'ov';wsSig='';const m=$('bpMain');if(m) m.classList.toggle('ws-mode',bpTabSel==='ws');
+function bpTab(t){bpTabSel=t==='ws'?'ws':t==='fl'?'fl':'ov';wsSig='';const m=$('bpMain');if(m){m.classList.toggle('ws-mode',bpTabSel==='ws');m.classList.toggle('fl-mode',bpTabSel==='fl');}const fw=$('bpFl');if(fw) fw._h='';   // v2.64: 📊 Flow tab (js/bflow.js)
   document.querySelectorAll('#bpTabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===bpTabSel));
   if(typeof haptic==='function') haptic(6);if(typeof render==='function') render();}
-function wsTabsInit(){const T=$('bpTabs');if(!T||T._i) return;T._i=1;T.querySelectorAll('button').forEach(b=>b.onclick=()=>bpTab(b.dataset.t));const g=$('bpWsGo');if(g) g.onclick=()=>bpTab('ws');}
+function wsTabsInit(){const T=$('bpTabs');if(!T||T._i) return;T._i=1;T.querySelectorAll('button').forEach(b=>b.onclick=()=>bpTab(b.dataset.t));const g=$('bpWsGo');if(g) g.onclick=()=>bpTab('ws');const fg=$('bpFlGo');if(fg) fg.onclick=()=>bpTab('fl');}
 const WS_COL={spd:'#e8742a',yld:'#4fa633',inp:'#3e86c8',prc:'#c9a227'};
 /* tiny isometric interior: a floor slab and the three workstations; height and colour follow their level */
 function wsDrawInterior(cv,id){
@@ -117,8 +117,9 @@ function wsDrawInterior(cv,id){
 }
 function updateBldWs(b){
   const T=$('bpTabs'),W=$('bpWs');if(!T||!W) return;wsTabsInit();
-  const st=S.buildings[b.id],has=wsHas(b.id)&&st.lvl>0;T.classList.toggle('hidden',!has);
+  const st=S.buildings[b.id],has=wsHas(b.id)&&st.lvl>0;T.classList.toggle('hidden',!st.lvl);{const wt=$('bpWsTab');if(wt) wt.classList.toggle('hidden',!has);const fg=$('bpFlGo');if(fg) fg.classList.toggle('hidden',!st.lvl);}   // v2.64: the tabs show for any built building (Flow); Stations only where there are workstations
   if(!has&&bpTabSel==='ws') bpTab('ov');
+  if(!st.lvl&&bpTabSel==='fl') bpTab('ov');
   const blk=has&&wsBlocked(b.id),t=blk?'🔒':'';for(const id of ['bpWsN','bpWsGoN']){const c=$(id);if(c&&c.textContent!==t) c.textContent=t;}
   const go=$('bpWsGo');if(go){go.classList.toggle('hidden',!has);go.classList.toggle('alert',blk);}
   if(!has||bpTabSel!=='ws'){W.classList.add('hidden');return;}
