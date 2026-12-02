@@ -5,7 +5,13 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
-## [2.64] — 2026-12-01
+## [2.64.1] — 2026-12-01
+
+### Fixed
+- **Village requests could not be reached.** While Timber-frame Houses ran, the Town sheet was rebuilt every time the house-kit count moved, so it jumped back to the top before you could scroll down to the requests and services. The card is now rebuilt only when the stage changes; the count, the bar and the goal line update in place, and a rebuild keeps the scroll position.
+- **The Log Yard price kept climbing.** The next level cost at least 20 s × 4^level of the current income, so it chased a growing income and never sat still. A level's price is now set once, when that level comes up, and the income floor grows by ×1.5 per level (was ×4). The forest-value ladder (2,000 × 4^level × forest value) is unchanged.
+
+ — 2026-12-01
 
 **Room to play.** The Log Yard no longer fills in three minutes, a client project and a seasonal contract stop holding slots they don't need, the village by the south gate becomes a customer with its own requests and services, every building has a Flow tab, and the factory has room to breathe: the rows sit further apart and Phase 3 spreads over two columns. A save from v2.63 loads.
 

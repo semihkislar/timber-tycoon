@@ -44,8 +44,8 @@ with sync_playwright() as p:
     ok(r['a'] and r['lvl']==1 and abs(r['c1']/r['c0']-1.5)<1e-9 and r['left']<1e-6, f'Lv 1 costs yardCost() and adds +50% room ({r})')
     r=E(pg,"()=>{S.coins=1e30;let n=0;while(buyYard()) n++;return {lvl:yardLvl(),n,sec:yardSecs(),inf:yardCost()===Infinity};}")
     ok(r['lvl']==10 and r['sec']==3600 and r['inf'], f'Lv 10 holds 60 min of output and is the top level ({r})')
-    r=E(pg,"()=>{const k=[];S.runCS=50;S.yard.lvl=0;coinRate=0;k.push(yardCost()/2000);S.runCS=1;coinRate=1e6;k.push(yardCost());coinRate=0;return k;}")
-    ok(abs(r[0]-50)<1e-9 and r[1]==2e7, f'prices follow forest value and at least 20 s of income ({r})')
+    r=E(pg,"()=>{const k=[];S.runCS=50;S.yard.lvl=0;S.yard.pl=-1;coinRate=0;k.push(yardCost()/2000);S.runCS=1;coinRate=1e6;S.yard.pl=-1;k.push(yardCost());coinRate=1e9;k.push(yardCost());S.yard.lvl=1;k.push(yardCost());S.yard.lvl=0;coinRate=0;S.yard.pl=-1;return k;}")
+    ok(abs(r[0]-50)<1e-9 and r[1]==2e7 and r[2]==2e7 and r[3]==3e10, f'prices follow forest value and at least 20 s of income; the price is set once per level and does not chase the income ({r})')
     # ---------------- scrap sale on a full yard with no other sink ----------------
     r=E(pg,"""()=>{for(const b of BUILDINGS) S.buildings[b.id].lvl=0;S.yard.lvl=0;S.yard.sold=0;S.yard.earned=0;M=computeMods();S.res.logs=logCap();const c0=S.totalEarned;tick(1,false);
       return {sell:ovfLast.sell,paid:S.totalEarned-c0,run:S.yardRun,st:ovfState()};}""")
@@ -101,6 +101,8 @@ with sync_playwright() as p:
     ok(r['L']==5 and r['c'], f'services stop at Lv 5 ({r})')
     r=E(pg,"()=>{S.vil.req=[];vilOffer('planks');openSheet('town');render();const b=document.getElementById('vilBox');return {req:b.querySelectorAll('.vil-card').length,perk:b.querySelectorAll('[data-vperk]').length};}")
     ok(r['req']==1 and r['perk']==3, f'the Town sheet lists the request and three services ({r})')
+    r=E(pg,"""()=>{S.vil.req=[];vilOffer('planks');S.town.made=30;openSheet('town');render();const sc=document.querySelector('.town-scroll');sc.scrollTop=400;const t0=sc.scrollTop;S.town.made+=3;render();const sc2=document.querySelector('.town-scroll');return [t0,sc2.scrollTop];}""")
+    ok(r[0]>0 and r[1]==r[0], f'the Town sheet keeps its scroll while new house kits come in, so the village requests stay reachable ({r})')
     r=E(pg,"()=>{const g=S.vil.gwLife;S.totalEarned=1e15;S.seeds=0;S.legacy=Math.max(S.legacy||0,2000);doPrestige();return {req:S.vil.req.length,gw:S.vil.gw,perk:vilPerk('guild'),life:S.vil.gwLife,g};}")
     ok(r['req']==0 and r['gw']==0 and r['perk']==0 and r['life']==r['g'], f'Replant clears requests, goodwill and services; lifetime goodwill stays ({r})')
     ctx.close()
@@ -137,7 +139,7 @@ with sync_playwright() as p:
     # ---------------- old save without a yard block ----------------
     ctx,pg=page()
     r=E(pg,"""()=>{const o=JSON.parse(JSON.stringify(S));delete o.yard;delete o.vil;o.version='2.63';if(o.seas){delete o.seas.again;delete o.seas.round;}const s=migrateSave(o);sanitizeState(s);return {y:s.yard,a:scNorm(s.seas).again,v:s.vil&&s.vil.req.length===0&&s.vil.perks.guild===0};}""")
-    ok(r['y']=={'lvl':0,'sell':True,'sold':0,'earned':0} and r['a']==0 and r['v'], f'a v2.63 save loads with a Lv 0 yard, scrap on and an empty village block ({r})')
+    ok(r['y']=={'lvl':0,'sell':True,'sold':0,'earned':0,'pl':-1,'price':0} and r['a']==0 and r['v'], f'a v2.63 save loads with a Lv 0 yard, scrap on and an empty village block ({r})')
     ctx.close()
     ok(not errs, f'no page errors ({errs[:3]})')
     b.close()

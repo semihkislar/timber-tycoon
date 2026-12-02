@@ -3,21 +3,27 @@
    The Log Yard used to hold 3 minutes of the collectors' output, so it filled almost at once and the crews stood idle.
    - Base: the yard holds YARD_SEC (10 min) of the collectors' potential output, never less than 600 × forest value logs.
    - Upgrades: S.yard.lvl 0..YARD_MAX, each level +YARD_STEP of that (Lv 10 = 60 min). Prices follow forest value
-     (YARD_COST0 × YARD_GROW^L × cs()) and at least YARD_INC_SEC × YARD_GROW^L seconds of income. Rebuilt each run.
+     (YARD_COST0 × YARD_GROW^L × cs()) and at least YARD_INC_SEC × YARD_INC_GROW^L seconds of income. The price of the next level
+     is set once, when that level comes up (S.yard.pl / S.yard.price), so it does not chase a growing income. Rebuilt each run.
    - Scrap sale: logs that neither the Wood Chipper's chute nor the Power Plant take are sold as scrap at YARD_SCRAP of a log's
      price, so the collectors keep working. Logs stay unsellable on the Market (canSell('logs') is false); this is a
      separate, cheap outlet. The scrap buyer takes at most YARD_SCRAP_CAP × the logs the mills use, so hiring collectors far
      beyond what the mills can saw still idles them (the gain stays bounded). S.yard.sell turns it off (the pre-v2.64
      behaviour: collectors idle). */
-const YARD_SEC=600, YARD_STEP=.5, YARD_MAX=10, YARD_COST0=2000, YARD_GROW=4, YARD_INC_SEC=20, YARD_SCRAP=.3, YARD_SCRAP_CAP=.5;
+const YARD_SEC=600, YARD_STEP=.5, YARD_MAX=10, YARD_COST0=2000, YARD_GROW=4, YARD_INC_SEC=20, YARD_INC_GROW=1.5, YARD_SCRAP=.3, YARD_SCRAP_CAP=.5;
 let yardScrapCapS=0;   // last tick's scrap limit per second (UI)
-function yardState(){let y=S.yard;if(!y||typeof y!=='object'||Array.isArray(y)) y=S.yard={lvl:0,sell:true,sold:0,earned:0};return y;}
+function yardState(){let y=S.yard;if(!y||typeof y!=='object'||Array.isArray(y)) y=S.yard={lvl:0,sell:true,sold:0,earned:0,pl:-1,price:0};return y;}
 function yardNorm(s){const y=s.yard&&typeof s.yard==='object'&&!Array.isArray(s.yard)?s.yard:{};
-  s.yard={lvl:Math.max(0,Math.min(YARD_MAX,Math.floor(+y.lvl||0))),sell:y.sell!==false,sold:isFinite(y.sold)&&y.sold>0?+y.sold:0,earned:isFinite(y.earned)&&y.earned>0?+y.earned:0};return s.yard;}
+  s.yard={lvl:Math.max(0,Math.min(YARD_MAX,Math.floor(+y.lvl||0))),sell:y.sell!==false,sold:isFinite(y.sold)&&y.sold>0?+y.sold:0,earned:isFinite(y.earned)&&y.earned>0?+y.earned:0,
+    pl:Number.isInteger(y.pl)?y.pl:-1,price:isFinite(y.price)&&y.price>0?+y.price:0};return s.yard;}
 function yardLvl(){return yardState().lvl;}
 function yardMul(l){return 1+YARD_STEP*(l===undefined?yardLvl():l);}
 function yardSecs(l){return YARD_SEC*yardMul(l);}
-function yardCost(l){l=l===undefined?yardLvl():l;if(l>=YARD_MAX) return Infinity;const g=Math.pow(YARD_GROW,l);return Math.max(YARD_COST0*cs()*g,YARD_INC_SEC*g*(coinRate||0));}
+function yardPrice(l){return Math.max(YARD_COST0*cs()*Math.pow(YARD_GROW,l),YARD_INC_SEC*Math.pow(YARD_INC_GROW,l)*(coinRate||0));}
+function yardCost(l){const y=yardState(),cur=l===undefined||l===y.lvl;l=cur?y.lvl:l;if(l>=YARD_MAX) return Infinity;
+  if(!cur) return yardPrice(l);
+  if(y.pl!==l||!(y.price>0)){y.pl=l;y.price=yardPrice(l);}   // v2.64: set once when the level comes up
+  return y.price;}
 function buyYard(){const y=yardState(),c=yardCost();if(!(c<Infinity)||S.coins+1e-9<c) return false;S.coins-=c;y.lvl++;
   if(typeof sfx==='function') sfx('buy');if(typeof haptic==='function') haptic(8);
   if(typeof toast==='function') toast(`🪵 Log Yard Lv <b>${y.lvl}</b>: room for <b>${fmtTime(yardSecs())}</b> of logs.`,2600);

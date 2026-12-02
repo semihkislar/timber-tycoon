@@ -694,10 +694,10 @@ function townSheetHtml(){
   const goal=townGoalText();
   const src=(typeof BMAP!=='undefined'&&BMAP.framer&&BMAP.framer.name)||'Timber-frame Houses';
   return `<div class="town-scroll"><div class="town-hero"><div class="town-ic">${svgIcon('houses',56)}</div><div><div class="town-stage">${st.name}</div><div class="legend">${st.say}</div></div></div>
-    <div class="town-row"><span>Houses this run</span><b>${fmt(made, made<10&&made%1?1:0)}</b></div>
-    ${goal?`<div class="town-goal">${goal}</div>`:''}
-    <div class="pbar town-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
+    <div class="town-row"><span>Houses this run</span><b id="townMadeN">${fmt(made, made<10&&made%1?1:0)}</b></div>
+    ${goal?`<div class="town-goal" id="townGoalT">${goal}</div>`:''}
+    <div class="pbar town-bar"><i id="townBarI" style="width:${pct.toFixed(1)}%"></i></div>
+    <div class="legend" id="townMoreT">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
     <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p><div class="vil-box" id="vilBox"></div></div>
@@ -717,8 +717,19 @@ function townUpdate(){
   }
   if(typeof curSheet==='undefined'||curSheet!=='town') return;
   const el=$('townCard'); if(!el) return;
-  const h=townSheetHtml(); if(el._h!==h){el.innerHTML=h; el._h=h; if(typeof vilSig!=='undefined') vilSig=''; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
+  const sc0=el.querySelector('.town-scroll'), top0=sc0?sc0.scrollTop:0; let fresh=false;   // v2.64: a rebuilt card keeps its scroll (the house count changes every second while kits are made)
+  // v2.64: the card is rebuilt only when its shape changes (stage, goal shown, bonus); the kit count, bar and goal text update in place,
+  // so scrolling down to the village requests is not cut off every frame while kits come in
+  const st=townStage(), shape=st+'|'+!!townGoalText()+'|'+townPctLabel()+'|'+(typeof vilMktBonus==='function'?vilMktBonus():0);
+  if(el._shape!==shape){el.innerHTML=townSheetHtml(); el._shape=shape; el._h=''; fresh=true; if(typeof vilSig!=='undefined') vilSig=''; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
   if(typeof vilUpdate==='function') vilUpdate();   // v2.64 village requests and services
+  if(fresh&&top0>0){const sc=el.querySelector('.town-scroll'); if(sc) sc.scrollTop=top0;}
+  {const made=townState().made, nx=townNext(), prev=townNeed(TOWN_STAGES[st].n), need=nx?townNeed(nx.n):0;
+    const pct=nx?Math.max(0,Math.min(100,Math.max(0,made-prev)/Math.max(1e-9,need-prev)*100)):100;
+    const set=(id,t,html)=>{const e=$(id);if(e&&e._t!==t){if(html) e.innerHTML=t; else e.textContent=t;e._t=t;}};
+    set('townMadeN',fmt(made, made<10&&made%1?1:0)); set('townGoalT',townGoalText());
+    set('townMoreT',nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.',true);
+    const bi=$('townBarI'); if(bi){const w=pct.toFixed(1)+'%';if(bi.style.width!==w) bi.style.width=w;}}
   const title=townStageName(); const ht=$('shTitle'); if(ht&&ht.textContent!==title) ht.textContent=title;
 }
 function townFlowLine(){

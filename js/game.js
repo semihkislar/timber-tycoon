@@ -1,7 +1,7 @@
 /* Timber Tycoon bundle. Built by tools/build_js.py — edit js/*.js, then rebuild. */
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.64';
+const VERSION='2.64.1';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -381,7 +381,7 @@ function freshState(keep){
     planters:{planter:1,team:0,nursery:0,sdrone:0},forest:{m:1200,y:0,s:0,st:0,eff:1,warn:0,D:0},forestLife:{planted:0},prefs:{autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},power:{lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}},mish:{next:0,ins:0,broke:{},log:[],stats:{n:0,dodged:0,lost:0,repairs:0}},staff:{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false},
     builders:{lvl:0,on:true,plan:'ms',budget:.25,off:{},jobs:[],stats:{lv:0,spent:0,jobs:0},seq:0,cool:0},
     ship:{dock:1,fork:2,fspd:0,crane:0,bays:[],contract:null,offer:null,nextOffer:40,stats:{trucks:0,contracts:0,bonus:0,failed:0}},
-    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},yard:{lvl:0,sell:true,sold:0,earned:0},vil:{req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
+    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},yard:{lvl:0,sell:true,sold:0,earned:0,pl:-1,price:0},vil:{req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
    
     bp:{act:0,slots:[null,null,null],run:true,budget:.5,cool:0,stats:{steps:0,spent:0,lv:0,full:0,saved:0},r:{staff:{},set:0,done:0,t0:0}}};   // v2.35 Replant Blueprints (plans kept through Replant)   // v2.30 logistics (Forklift Depot level; v2.31 belt levels per link; v2.32 Drone Port level; rebuilt after a Replant)
     // v2.17 line specialisations   // v2.7: one free planter, a full forest
@@ -5537,21 +5537,27 @@ function ovfFrame(dt){
    The Log Yard used to hold 3 minutes of the collectors' output, so it filled almost at once and the crews stood idle.
    - Base: the yard holds YARD_SEC (10 min) of the collectors' potential output, never less than 600 × forest value logs.
    - Upgrades: S.yard.lvl 0..YARD_MAX, each level +YARD_STEP of that (Lv 10 = 60 min). Prices follow forest value
-     (YARD_COST0 × YARD_GROW^L × cs()) and at least YARD_INC_SEC × YARD_GROW^L seconds of income. Rebuilt each run.
+     (YARD_COST0 × YARD_GROW^L × cs()) and at least YARD_INC_SEC × YARD_INC_GROW^L seconds of income. The price of the next level
+     is set once, when that level comes up (S.yard.pl / S.yard.price), so it does not chase a growing income. Rebuilt each run.
    - Scrap sale: logs that neither the Wood Chipper's chute nor the Power Plant take are sold as scrap at YARD_SCRAP of a log's
      price, so the collectors keep working. Logs stay unsellable on the Market (canSell('logs') is false); this is a
      separate, cheap outlet. The scrap buyer takes at most YARD_SCRAP_CAP × the logs the mills use, so hiring collectors far
      beyond what the mills can saw still idles them (the gain stays bounded). S.yard.sell turns it off (the pre-v2.64
      behaviour: collectors idle). */
-const YARD_SEC=600, YARD_STEP=.5, YARD_MAX=10, YARD_COST0=2000, YARD_GROW=4, YARD_INC_SEC=20, YARD_SCRAP=.3, YARD_SCRAP_CAP=.5;
+const YARD_SEC=600, YARD_STEP=.5, YARD_MAX=10, YARD_COST0=2000, YARD_GROW=4, YARD_INC_SEC=20, YARD_INC_GROW=1.5, YARD_SCRAP=.3, YARD_SCRAP_CAP=.5;
 let yardScrapCapS=0;   // last tick's scrap limit per second (UI)
-function yardState(){let y=S.yard;if(!y||typeof y!=='object'||Array.isArray(y)) y=S.yard={lvl:0,sell:true,sold:0,earned:0};return y;}
+function yardState(){let y=S.yard;if(!y||typeof y!=='object'||Array.isArray(y)) y=S.yard={lvl:0,sell:true,sold:0,earned:0,pl:-1,price:0};return y;}
 function yardNorm(s){const y=s.yard&&typeof s.yard==='object'&&!Array.isArray(s.yard)?s.yard:{};
-  s.yard={lvl:Math.max(0,Math.min(YARD_MAX,Math.floor(+y.lvl||0))),sell:y.sell!==false,sold:isFinite(y.sold)&&y.sold>0?+y.sold:0,earned:isFinite(y.earned)&&y.earned>0?+y.earned:0};return s.yard;}
+  s.yard={lvl:Math.max(0,Math.min(YARD_MAX,Math.floor(+y.lvl||0))),sell:y.sell!==false,sold:isFinite(y.sold)&&y.sold>0?+y.sold:0,earned:isFinite(y.earned)&&y.earned>0?+y.earned:0,
+    pl:Number.isInteger(y.pl)?y.pl:-1,price:isFinite(y.price)&&y.price>0?+y.price:0};return s.yard;}
 function yardLvl(){return yardState().lvl;}
 function yardMul(l){return 1+YARD_STEP*(l===undefined?yardLvl():l);}
 function yardSecs(l){return YARD_SEC*yardMul(l);}
-function yardCost(l){l=l===undefined?yardLvl():l;if(l>=YARD_MAX) return Infinity;const g=Math.pow(YARD_GROW,l);return Math.max(YARD_COST0*cs()*g,YARD_INC_SEC*g*(coinRate||0));}
+function yardPrice(l){return Math.max(YARD_COST0*cs()*Math.pow(YARD_GROW,l),YARD_INC_SEC*Math.pow(YARD_INC_GROW,l)*(coinRate||0));}
+function yardCost(l){const y=yardState(),cur=l===undefined||l===y.lvl;l=cur?y.lvl:l;if(l>=YARD_MAX) return Infinity;
+  if(!cur) return yardPrice(l);
+  if(y.pl!==l||!(y.price>0)){y.pl=l;y.price=yardPrice(l);}   // v2.64: set once when the level comes up
+  return y.price;}
 function buyYard(){const y=yardState(),c=yardCost();if(!(c<Infinity)||S.coins+1e-9<c) return false;S.coins-=c;y.lvl++;
   if(typeof sfx==='function') sfx('buy');if(typeof haptic==='function') haptic(8);
   if(typeof toast==='function') toast(`🪵 Log Yard Lv <b>${y.lvl}</b>: room for <b>${fmtTime(yardSecs())}</b> of logs.`,2600);
@@ -9504,10 +9510,10 @@ function townSheetHtml(){
   const goal=townGoalText();
   const src=(typeof BMAP!=='undefined'&&BMAP.framer&&BMAP.framer.name)||'Timber-frame Houses';
   return `<div class="town-scroll"><div class="town-hero"><div class="town-ic">${svgIcon('houses',56)}</div><div><div class="town-stage">${st.name}</div><div class="legend">${st.say}</div></div></div>
-    <div class="town-row"><span>Houses this run</span><b>${fmt(made, made<10&&made%1?1:0)}</b></div>
-    ${goal?`<div class="town-goal">${goal}</div>`:''}
-    <div class="pbar town-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-    <div class="legend">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
+    <div class="town-row"><span>Houses this run</span><b id="townMadeN">${fmt(made, made<10&&made%1?1:0)}</b></div>
+    ${goal?`<div class="town-goal" id="townGoalT">${goal}</div>`:''}
+    <div class="pbar town-bar"><i id="townBarI" style="width:${pct.toFixed(1)}%"></i></div>
+    <div class="legend" id="townMoreT">${nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.'}</div>
     <div class="legend town-src">House kits come from the <b>${src}</b> workshop.</div>
     <div class="town-bonus"><div class="b"><div class="legend">Town demand now</div><b>${cur}</b></div><div class="b"><div class="legend">${nx?'Next stage':'Cap'}</div><b>${nxt}</b></div></div>
     <p class="legend">The Town Market pays this on planks, beams, chairs and the other Phase 1–2 goods, whether they auto-sell or you press Sell. Orders, contracts, exports and research are unchanged. Logs stay raw material and are never sold. Replant clears the village; the best stage stays for trophies.</p><div class="vil-box" id="vilBox"></div></div>
@@ -9527,8 +9533,19 @@ function townUpdate(){
   }
   if(typeof curSheet==='undefined'||curSheet!=='town') return;
   const el=$('townCard'); if(!el) return;
-  const h=townSheetHtml(); if(el._h!==h){el.innerHTML=h; el._h=h; if(typeof vilSig!=='undefined') vilSig=''; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
+  const sc0=el.querySelector('.town-scroll'), top0=sc0?sc0.scrollTop:0; let fresh=false;   // v2.64: a rebuilt card keeps its scroll (the house count changes every second while kits are made)
+  // v2.64: the card is rebuilt only when its shape changes (stage, goal shown, bonus); the kit count, bar and goal text update in place,
+  // so scrolling down to the village requests is not cut off every frame while kits come in
+  const st=townStage(), shape=st+'|'+!!townGoalText()+'|'+townPctLabel()+'|'+(typeof vilMktBonus==='function'?vilMktBonus():0);
+  if(el._shape!==shape){el.innerHTML=townSheetHtml(); el._shape=shape; el._h=''; fresh=true; if(typeof vilSig!=='undefined') vilSig=''; const b=$('townLook'); if(b) b.onclick=()=>{if(typeof focusTown==='function') focusTown();};}
   if(typeof vilUpdate==='function') vilUpdate();   // v2.64 village requests and services
+  if(fresh&&top0>0){const sc=el.querySelector('.town-scroll'); if(sc) sc.scrollTop=top0;}
+  {const made=townState().made, nx=townNext(), prev=townNeed(TOWN_STAGES[st].n), need=nx?townNeed(nx.n):0;
+    const pct=nx?Math.max(0,Math.min(100,Math.max(0,made-prev)/Math.max(1e-9,need-prev)*100)):100;
+    const set=(id,t,html)=>{const e=$(id);if(e&&e._t!==t){if(html) e.innerHTML=t; else e.textContent=t;e._t=t;}};
+    set('townMadeN',fmt(made, made<10&&made%1?1:0)); set('townGoalT',townGoalText());
+    set('townMoreT',nx?`${fmt(Math.max(0,need-made))} more to <b>${nx.name}</b>`:'Timber Town is built. The demand bonus is at its cap.',true);
+    const bi=$('townBarI'); if(bi){const w=pct.toFixed(1)+'%';if(bi.style.width!==w) bi.style.width=w;}}
   const title=townStageName(); const ht=$('shTitle'); if(ht&&ht.textContent!==title) ht.textContent=title;
 }
 function townFlowLine(){
