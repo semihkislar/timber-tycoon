@@ -1,7 +1,7 @@
 /* Timber Tycoon bundle. Built by tools/build_js.py — edit js/*.js, then rebuild. */
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.64.1';
+const VERSION='2.64.2';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -381,7 +381,7 @@ function freshState(keep){
     planters:{planter:1,team:0,nursery:0,sdrone:0},forest:{m:1200,y:0,s:0,st:0,eff:1,warn:0,D:0},forestLife:{planted:0},prefs:{autoFocus:true,haptics:true,fatigue:true,plankMode:'fair'},power:{lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}},mish:{next:0,ins:0,broke:{},log:[],stats:{n:0,dodged:0,lost:0,repairs:0}},staff:{team:[],candidates:[],nextRefresh:40,nextReroll:0,seq:0,unpaid:false},
     builders:{lvl:0,on:true,plan:'ms',budget:.25,off:{},jobs:[],stats:{lv:0,spent:0,jobs:0},seq:0,cool:0},
     ship:{dock:1,fork:2,fspd:0,crane:0,bays:[],contract:null,offer:null,nextOffer:40,stats:{trucks:0,contracts:0,bonus:0,failed:0}},
-    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},yard:{lvl:0,sell:true,sold:0,earned:0,pl:-1,price:0},vil:{req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
+    spec:{},specStats:{picks:0,switches:0},logi:{fk:0,belt:{},drone:0},ob:{st:'off',step:0},plock:{},mkt:{next:{}},yard:{lvl:0,sell:true,sold:0,earned:0,pl:-1,price:0},vil:{req:[],next:0,gw:0,gwLife:0,done:0,failed:0,earned:0,perks:{mkt:0,guild:0,post:0}},town:{made:0,stage:0,best:0,seen:0},   // v2.55 south-gate village (best kept through Replant)   // v2.38 first-steps guide (init turns it on for a brand-new save only)
    
     bp:{act:0,slots:[null,null,null],run:true,budget:.5,cool:0,stats:{steps:0,spent:0,lv:0,full:0,saved:0},r:{staff:{},set:0,done:0,t0:0}}};   // v2.35 Replant Blueprints (plans kept through Replant)   // v2.30 logistics (Forklift Depot level; v2.31 belt levels per link; v2.32 Drone Port level; rebuilt after a Replant)
     // v2.17 line specialisations   // v2.7: one free planter, a full forest
@@ -517,6 +517,8 @@ function sanitizeState(s){
   s.logi.drone=Math.max(0,Math.min(10,Math.floor(+s.logi.drone||0)));
    // v2.32 Drone Port (v2.31 saves have none)
   if(typeof yardNorm==='function') yardNorm(s);   // v2.64 Log Yard levels (older saves have none)
+  if(!s.plock||typeof s.plock!=='object'||Array.isArray(s.plock)) s.plock={};   // v2.64.1 price locks
+  if(!s.mkt||typeof s.mkt!=='object'||Array.isArray(s.mkt)||!s.mkt.next||typeof s.mkt.next!=='object') s.mkt={next:{}};   // v2.64.2 market trucks
   if(typeof vilNorm==='function') vilNorm(s);   // v2.64 village requests and services
   if(typeof townNorm==='function') townNorm(s);   // v2.55: a damaged town block cannot leave NaN in the village. v2.61: the stage follows s.runCS, not the run still in S
   return s;
@@ -561,6 +563,7 @@ function yardFull(){return yardRun()<.95;}
    Only what neither sink takes is lost, and only then do collectors idle (S.yardRun counts the logs that found a use). */
 const OVF_CHIP=.5;
 const YOVF={chip:0,pow:0,chips:0,w:0,in:0,sell:0};   // smoothed rates per second (UI only; not saved)
+let mktRate=0; const MKT_SMOOTH=60;   // v2.64.2 smoothed truck sales (coins/s)
 let ovfTap=0, ovfLast={chip:0,pow:0,chips:0,w:0,sell:0};   // taps on a full yard wait here for the next tick · last tick's split (tests)
 function ovfChipOk(){const st=S.buildings.chipper;return !!(st&&st.lvl&&st.on&&!onFire('chipper')&&!(typeof mishPaused==='function'&&mishPaused('chipper')));}
 /* overflow logs per second the Chipper's chute can take (0 when it is not built, off, on fire or broken down) */
@@ -734,7 +737,7 @@ function tick(dt,offline){
     for(const k in b.out){const a=b.out[k]*sp*dt*f*(k==='bark'?mo/chainYield(b.id):mo*(typeof beltSrcMult==='function'?beltSrcMult(b.id,k):1));pend[k]=(pend[k]||0)+a;}   // v2.31 belts   // v2.24: peel yield makes more veneer, not more bark
     if(b.id==='sawmill'&&M.sawdust){pend.chips=(pend.chips||0)+2*sp*dt*f;}
     if(b.id==='kiln'&&M.tar){pend.glue=(pend.glue||0)+b.out.charcoal*sp*dt*f*mo*TAR_GLUE;}   // v2.5 pine tar glue (v2.24: .5 → .65 so late Plywood Mills aren't glue-bound)
-    const o0=bstat[b.id];bstat[b.id]={f,lim:full?null:lim,speed:sp,full,fs:(o0&&isFinite(o0.fs)?o0.fs:1)+(f-(o0&&isFinite(o0.fs)?o0.fs:1))*Math.min(1,dt/6)};   // fs: smoothed (~6 s) for warnings
+    const o0=bstat[b.id],fi0=o0&&isFinite(o0.fi)?o0.fi:f0;bstat[b.id]={f,lim:full?null:lim,speed:sp,full,fs:(o0&&isFinite(o0.fs)?o0.fs:1)+(f-(o0&&isFinite(o0.fs)?o0.fs:1))*Math.min(1,dt/6),fi:fi0+(f0-fi0)*Math.min(1,dt/STO_FI_SEC)};   // fi: v2.64.2 input-limited pace (~20 s), sizes the stock area   // fs: smoothed (~6 s) for warnings
   }
   const houseBefore=S.res.houses;
   for(const k in pend){S.res[k]+=pend[k];fl[k].p+=pend[k];if(caps[k]<Infinity&&S.res[k]>caps[k]) S.res[k]=caps[k];}
@@ -752,19 +755,22 @@ function tick(dt,offline){
     else if(offlineAcc){offlineAcc.ovf=(offlineAcc.ovf||0)+used;}}
   orderCollect(demand,dt,offline,pend); dailyCollect(demand,dt,offline,pend); if(typeof scCollect==='function') scCollect(demand,dt,offline,pend,'sur'); tradeCollect(demand,dt,pend); if(typeof vilCollect==='function') vilCollect(demand,dt,offline); priRateTick(dt); researchTick(dt); if(!offline&&typeof rpTick==='function'&&(S.time%5)<dt) rpTick();
   let earned=ysc;const sold=SOLD_TMP;for(const k in sold) sold[k]=0;
+  const truck=typeof mktPick==='function'?mktPick(offline):null;let mktEarn=0;   // v2.64.2: the Market truck comes in waves; between trucks the surplus stays in stock
   for(const r of RES){
     if(!S.autosell[r.id]||!canSell(r.id)) continue;
+    if(truck&&!truck[r.id]) continue;
     const reserve=((dHi[r.id]+(loUsed[r.id]||0)*1.05)/dt)*Math.max(BUFFER_SEC,dt*1.5);   // v2.33: a surplus consumer only reserves what it actually used (an idle Panel Press must not hoard planks)
     const sell=S.res[r.id]-reserve;
-    if(sell>1e-9){S.res[r.id]-=sell;fl[r.id].s+=sell;earned+=sell*(typeof marketPrice==='function'?marketPrice(r.id):price(r.id));sold[r.id]=sell;}   // v2.55: Town demand on Phase 1–2 market sales only
+    if(sell>1e-9){S.res[r.id]-=sell;fl[r.id].s+=sell;const v=sell*(typeof marketPrice==='function'?marketPrice(r.id):price(r.id));earned+=v;if(truck) mktEarn+=v;sold[r.id]=sell;}   // v2.55: Town demand on Phase 1–2 market sales only
   }
   if(earned>0) earn(earned);
   if(typeof shipTick==='function') shipTick(dt,sold,earned,offline);   // v2.13 shipping yard
   if(!offline){
     const a=Math.min(1,dt/1.5);
     for(const r of RES){const R=rates[r.id],F=fl[r.id];
-      R.p+=(F.p/dt-R.p)*a;R.c+=(F.c/dt-R.c)*a;R.s+=(F.s/dt-R.s)*a;R.d=demand[r.id]/dt;}
-    coinRate+=(earned/dt-coinRate)*a;
+      R.p+=(F.p/dt-R.p)*a;R.c+=(F.c/dt-R.c)*a;R.s+=(F.s/dt-R.s)*(truck?Math.min(1,dt/MKT_SMOOTH):a);R.d=demand[r.id]/dt;}
+    if(truck){mktRate+=(mktEarn/dt-mktRate)*Math.min(1,dt/MKT_SMOOTH);coinRate+=((earned-mktEarn)/dt+mktRate-coinRate)*a;}   // v2.64.2: truck sales count as a 60 s average, so income/s does not jump
+    else coinRate+=(earned/dt-coinRate)*a;
   } else if(offlineAcc){
     offlineAcc.coins+=earned;
     for(const r of RES){offlineAcc.p[r.id]+=fl[r.id].p;offlineAcc.s[r.id]+=fl[r.id].s;}
@@ -830,6 +836,11 @@ function cs(){return (S&&S.runCS>0)?S.runCS:1;}
 /* v2.51: a fixed coin sticker × this run's forest value, and — once that value leaves ×1 — at least `sec` seconds of
    income (mishInc: live income, this run's best smoothed income, and 2× forest value). At ×1 the sticker is exact, so
    the opening ladder and the suites that buy these systems on a running first-run factory stay on the v2.50 prices. */
+/* v2.64.1: a level's price is set once, when that level comes up, and kept until it is bought. Prices with an income floor
+   (keptCoin, the Fire Station) used to follow the live income every frame, so the button kept running away from the player.
+   S.plock[id] = {l, p}; a new level, a Replant (fresh state) or a save from before v2.64.1 draws the price again. */
+function priceLock(id,l,fn){if(typeof window!=='undefined'&&window.__ttLegacy) return fn();const P=S.plock&&typeof S.plock==='object'&&!Array.isArray(S.plock)?S.plock:(S.plock={});const e=P[id];
+  if(e&&e.l===l&&e.p>0&&isFinite(e.p)) return e.p;const p=fn();if(p>0&&isFinite(p)) P[id]={l,p};return p;}
 function keptCoin(base,sec){
   const c=cs();
   let b=+base*c;
@@ -1680,27 +1691,49 @@ function plyYieldHtml(st){const l=st.lvl;
 function togglePlankMode(){S.prefs.plankMode=S.prefs.plankMode==='value'?'fair':'value';toast(S.prefs.plankMode==='value'?'🟫 Planks, veneer & plywood now go to the building that earns most per unit first':'🟫 Planks, veneer & plywood are now shared fairly between buildings');}
 /* ===================== v2.2: STORAGE, PREMIUM AREA, CLIENT ORDERS ===================== */
 /* ---------- storage (stock areas) ---------- */
-const STO_MAX=8, STO_BASE_SEC=60, STO_SPEED=.05;
+const STO_MAX=8, STO_BASE_SEC=60, STO_SPEED=.05, STO_FI_SEC=20, STO_FI_MIN=.05;
 function stoLvl(id){return (S.storage&&S.storage[id])||0;}
 function stoBonus(id){return 1+STO_SPEED*stoLvl(id);}
 function stoSec(l){return STO_BASE_SEC*Math.pow(2,l);}
 function stoCost(id){const b=BMAP[id],l=stoLvl(id);return b.cost*cs()*5*Math.pow(5,l);}
-// capacity (units) per resource = sum over built producers of (output/s at full speed) x seconds of storage
+// capacity (units) per resource = sum over built producers of (output/s) x seconds of storage
+// v2.64.2: output/s is the pace the inputs allow (bstat.fi, smoothed over ~20 s), not the full speed: a log-starved Sawmill
+// at 16% used to get a "2 min" stock area that really held 12 min of what it made, so it never filled
+function stoPace(id){if(typeof window!=='undefined'&&window.__ttLegacy) return 1;const bs=bstat[id];const f=bs&&isFinite(bs.fi)?bs.fi:1;return Math.max(STO_FI_MIN,Math.min(1,f));}
 function stockCaps(){
   const c={}; for(const r of RES) c[r.id]=0; const has={};
-  for(const b of BUILDINGS){const st=S.buildings[b.id]; if(!st.lvl) continue; const sp=bSpeed(b.id), sec=stoSec(stoLvl(b.id))*mgrSto(b.id);
+  for(const b of BUILDINGS){const st=S.buildings[b.id]; if(!st.lvl) continue; const sp=bSpeed(b.id)*stoPace(b.id), sec=stoSec(stoLvl(b.id))*mgrSto(b.id);
     for(const k in b.out){c[k]+=b.out[k]*sp*sec*chainYield(b.id);has[k]=1;}
     if(b.id==='sawmill'&&M.sawdust){c.chips+=2*sp*sec;has.chips=1;}}
   for(const r of RES) c[r.id]=has[r.id]?Math.max(50,c[r.id]):Infinity;
   return c;
 }
-function bldCap(id){const b=BMAP[id],st=S.buildings[id];if(!st.lvl) return 0;let t=0;const sp=bSpeed(id),sec=stoSec(stoLvl(id))*mgrSto(id);for(const k in b.out) t+=b.out[k]*sp*sec;return Math.max(50,t);}
+function bldCap(id){const b=BMAP[id],st=S.buildings[id];if(!st.lvl) return 0;let t=0;const sp=bSpeed(id)*stoPace(id),sec=stoSec(stoLvl(id))*mgrSto(id);for(const k in b.out) t+=b.out[k]*sp*sec;return Math.max(50,t);}
 function buyStorage(id){
   const l=stoLvl(id); if(l>=STO_MAX||!S.buildings[id].lvl) return false; const c=stoCost(id); if(S.coins+1e-9<c) return false;
   S.coins-=c; S.storage[id]=l+1; M=computeMods(); sfx('buy');
   toast(`📦 <b>${BMAP[id].name}</b> storage → Lv ${l+1}: holds ${fmtTime(stoSec(l+1))} of output, +${Math.round(STO_SPEED*100)}% loading speed`);
   if(typeof stoPoof==='function') stoPoof(id); return true;
 }
+/* ---------- v2.64.2 market trucks ----------
+   Auto-sell no longer drains a stockpile every tick. The Town Market sends a truck for each good every MKT_DAY_GAP s by day
+   and every MKT_NIGHT_GAP s at night (isNight); it takes the whole surplus above the downstream buffer. Between trucks the
+   goods pile up in the building's stock area. A small stock area fills before the truck comes and the line slows to what
+   the next buildings use; a bigger one keeps it running through the night. Goods the factory makes are picked up in
+   staggered slots (mktPhase), so trucks do not all arrive at once. Offline catch-up and orders are unchanged.
+   S.mkt.next[good] = game time of that good's next truck. */
+const MKT_DAY_GAP=45, MKT_NIGHT_GAP=120;
+function mktWaves(){return !(typeof window!=='undefined'&&window.__ttLegacy);}   // the older test suites load the page with __ttLegacy (test/_server.py)
+function mktGap(){return typeof isNight==='function'&&isNight()?MKT_NIGHT_GAP:MKT_DAY_GAP;}
+function mktPhase(id){let h=0;for(let k=0;k<id.length;k++) h=(h*31+id.charCodeAt(k))>>>0;return (h%997)/997;}
+function mktState(){let m=S.mkt;if(!m||typeof m!=='object'||Array.isArray(m)||!m.next||typeof m.next!=='object') m=S.mkt={next:{}};return m;}
+// goods whose truck is here this tick (null: every good sells every tick, the pre-v2.64.2 rule)
+function mktPick(offline){if(!mktWaves()||offline) return null;const m=mktState(),out={},g=mktGap();
+  for(const r of RES){const id=r.id;if(!canSell(id)) continue;let t=m.next[id];
+    if(!(t>0)||!isFinite(t)||t>S.time+MKT_NIGHT_GAP*1.01) t=m.next[id]=S.time+mktPhase(id)*g;
+    if(S.time>=t){out[id]=1;m.next[id]=S.time+g;}}
+  return out;}
+function mktNextIn(id){const m=S.mkt&&S.mkt.next;const t=m&&m[id];return t>0?Math.max(0,t-S.time):0;}
 /* ---------- premium area ---------- */
 const PREM_UNLOCK=2e6, PREM_LVL_BONUS=0.25, PREM_MAX=5;
 function premCost(){const l=S.premium.lvl;return (l?PREM_UNLOCK*Math.pow(12,l):PREM_UNLOCK)*cs();}
@@ -2160,7 +2193,10 @@ function updateStorageBlock(b){
   const l=stoLvl(b.id), outs=Object.keys(b.out), k=outs[0], caps=stockCaps(), cap=caps[k], have=S.res[k], fr0=cap<Infinity?Math.min(1,have/cap):0, full=!!(bstat[b.id]&&bstat[b.id].full);
   $('bpStLv').textContent='Lv '+l; const ch=$('bpStChip'); ch.className='chip'+(full?' bad':fr0>.8?' off':''); ch.textContent=full?'⛔ FULL — production paused':`${fmt(have)} / ${fmt(cap)} ${RMAP[k].name}`;
   $('bpStBi').style.width=(fr0*100).toFixed(1)+'%'; $('bpStBar').className='bar'+(full?' bad':fr0>.8?' warn':'');
-  const as=!!S.autosell[k]; const tx=`Holds <b>${fmtTime(stoSec(l))}</b> of output · +${Math.round(STO_SPEED*100*l)}% loading speed. ${as?`Auto-sell is <b>on</b>, so surplus ships out and the stockpile stays low.`:`Auto-sell is <b>off</b>: stock builds up for orders. When it's full the building pauses.`}`;
+  const as=!!S.autosell[k], wv=mktWaves()&&canSell(k), nx=wv?Math.ceil(mktNextIn(k)):0, night=typeof isNight==='function'&&isNight();
+  const tx=`Holds <b>${fmtTime(stoSec(l))}</b> of output · +${Math.round(STO_SPEED*100*l)}% loading speed. ${!as?`Auto-sell is <b>off</b>: stock builds up for orders. When it's full the building pauses.`
+    :wv?`🚚 The Market truck takes the surplus every <b>${fmtTime(MKT_DAY_GAP)}</b> by day and <b>${fmtTime(MKT_NIGHT_GAP)}</b> at night${night?' (night now)':''} · next in <b>${fmtTime(nx)}</b>. ${stoSec(l)<MKT_NIGHT_GAP?`This stock area fills before the night truck comes, and the line slows meanwhile.`:`The stock area outlasts the longest gap, so the line keeps running.`}`
+    :`Auto-sell is <b>on</b>, so surplus ships out and the stockpile stays low.`}`;
   const te=$('bpStTx'); if(te._t!==tx){te.innerHTML=tx;te._t=tx;}
   const kb=$('bpStKeep'); kb.checked=!as; $('bpStKeepL').textContent='Keep stock';
   const sb=$('bpStBuy'); const c=stoCost(b.id); const sh=l>=STO_MAX?'Max storage':costBtnHtml(`📦 Bigger stockpile → Lv ${l+1}`,c); if(sb._h!==sh){sb.innerHTML=sh;sb._h=sh;} sb.disabled=l>=STO_MAX||S.coins+1e-9<c;
@@ -2711,7 +2747,8 @@ const STATION_SEC=[15,45,120,300,600];
 function stationLvl(){return (S.station&&S.station.lvl)||0;}
 function stationBase(l){return STATION_COST*Math.pow(6,l);}
 function stationInc(){return typeof mishInc==='function'?mishInc():Math.max(coinRate||0,2*cs());}
-function stationCost(l){l=l===undefined?stationLvl():Math.max(0,Math.min(STATION_MAX-1,Math.floor(l)||0));return Math.max(stationBase(l)*cs(),STATION_SEC[l]*stationInc());}
+function stationAsk(l){return Math.max(stationBase(l)*cs(),STATION_SEC[l]*stationInc());}
+function stationCost(l){const cur=l===undefined||l===stationLvl();l=l===undefined?stationLvl():Math.max(0,Math.min(STATION_MAX-1,Math.floor(l)||0));return cur?priceLock('station',l,()=>stationAsk(l)):stationAsk(l);}   // v2.64.1: set once per level
 function stationVisible(){return stationLvl()>0||S.buildings.kiln.lvl>0||S.fireStats.n>0;}
 function stationDelay(){const l=stationLvl();const cut=typeof staffFireDelayCut==='function'?staffFireDelayCut():0;return Math.max(4,20-3*l-cut);}
 function stationSpray(){return 1.5+.5*stationLvl();}
@@ -4231,7 +4268,7 @@ const CITIES=[
 const HOME={name:'Bartın',x:.67,y:.355};   // our mill: Black Sea timber coast
 const CMAP={}; CITIES.forEach(c=>CMAP[c.id]=c);
 function harborLvl(){return (S.trade&&S.trade.lvl)||0;}
-function harborCost(){let l=+harborLvl();if(!(l>=0)||!isFinite(l)) l=0;return keptCoin(HARBOR_COST*Math.pow(4,l),HB_SEC[Math.min(HB_SEC.length-1,l|0)]);}
+function harborCost(){let l=+harborLvl();if(!(l>=0)||!isFinite(l)) l=0;return priceLock('harbor',l,()=>keptCoin(HARBOR_COST*Math.pow(4,l),HB_SEC[Math.min(HB_SEC.length-1,l|0)]));}   // v2.64.1: set once per level
 function routeCost(c){if(!c||!(c.cost>0)) return Infinity;return keptCoin(c.cost,ROUTE_SEC[c.id]||30);}
 function harborAvail(){return S.buildings.furniture.lvl>0||harborLvl()>0;}
 function slots(mode){const l=harborLvl();if(!l) return 0;return mode==='ship'?Math.ceil(l/2):1+(l>=3?1:0);}
@@ -4506,7 +4543,8 @@ function pwLogUse(){let t=0;for(const b of BUILDINGS){if(!b.inp.logs) continue;c
 const PW_PERKS=[[1,'Boiler house, turbine hall, chimney and substation'],[3,'Cooling tower'],[5,'Twin fuel silos with a feed conveyor'],[7,'Second chimney'],[10,'Gold trim and the ★ flag']];
 function pwState(){if(!S.power||typeof S.power!=='object') S.power={lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}};return S.power;}
 function pwLvl(){const n=+(S.power&&S.power.lvl);return (n>0&&isFinite(n))?Math.min(PW_MAX,Math.floor(n)):0;}
-function pwCost(l){if(l===undefined) l=pwLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return keptCoin(PW_COST*Math.pow(PW_SCALE,l),PW_SEC[Math.min(PW_SEC.length-1,l|0)]);}
+function pwAsk(l){return keptCoin(PW_COST*Math.pow(PW_SCALE,l),PW_SEC[Math.min(PW_SEC.length-1,l|0)]);}
+function pwCost(l){const cur=l===undefined||+l===pwLvl();if(l===undefined) l=pwLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return cur?priceLock('power',l,()=>pwAsk(l)):pwAsk(l);}   // v2.64.1: set once per level
 function pwUnlocked(){return pwLvl()>0||S.buildings.pellet.lvl>0;}
 function pwVisible(){return pwLvl()>0||S.buildings.kiln.lvl>0||S.buildings.pellet.lvl>0;}
 function pwShare(l){l=l===undefined?pwLvl():l;return l?.15+.015*l:0;}
@@ -4930,7 +4968,8 @@ function byState(){let B=S.builders;if(!B||typeof B!=='object') B=S.builders=byF
   if(!BY_PLANS[B.plan]) B.plan='ms'; if(!BY_BUDGETS.includes(B.budget)) B.budget=.25; B.lvl=Math.max(0,Math.min(BY_MAX,B.lvl|0));
   return B;}
 function byLvl(){return (S.builders&&S.builders.lvl)||0;}
-function byCost(l){if(l===undefined) l=byLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return keptCoin(BY_COST*Math.pow(BY_SCALE,l),BY_SEC[Math.min(BY_SEC.length-1,l|0)]);}
+function byAsk(l){return keptCoin(BY_COST*Math.pow(BY_SCALE,l),BY_SEC[Math.min(BY_SEC.length-1,l|0)]);}
+function byCost(l){const cur=l===undefined||+l===byLvl();if(l===undefined) l=byLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return cur?priceLock('builders',l,()=>byAsk(l)):byAsk(l);}   // v2.64.1: set once per level
 function byBuiltCount(){let n=0;for(const b of BUILDINGS) if(!b.premium&&!b.tech&&S.buildings[b.id]&&S.buildings[b.id].lvl>0) n++;return n;}
 function byUnlocked(){return byLvl()>0||byBuiltCount()>=3;}
 function byVisible(){return byLvl()>0||byBuiltCount()>=2;}
@@ -5556,7 +5595,7 @@ function yardSecs(l){return YARD_SEC*yardMul(l);}
 function yardPrice(l){return Math.max(YARD_COST0*cs()*Math.pow(YARD_GROW,l),YARD_INC_SEC*Math.pow(YARD_INC_GROW,l)*(coinRate||0));}
 function yardCost(l){const y=yardState(),cur=l===undefined||l===y.lvl;l=cur?y.lvl:l;if(l>=YARD_MAX) return Infinity;
   if(!cur) return yardPrice(l);
-  if(y.pl!==l||!(y.price>0)){y.pl=l;y.price=yardPrice(l);}   // v2.64: set once when the level comes up
+  if(y.pl!==l||!(y.price>0)){y.pl=l;y.price=yardPrice(l);}   // v2.64.1: set once when the level comes up (same rule as priceLock)
   return y.price;}
 function buyYard(){const y=yardState(),c=yardCost();if(!(c<Infinity)||S.coins+1e-9<c) return false;S.coins-=c;y.lvl++;
   if(typeof sfx==='function') sfx('buy');if(typeof haptic==='function') haptic(8);

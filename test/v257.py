@@ -42,7 +42,7 @@ EQ=r"""(L)=>{window.toast=()=>{};window.save=()=>{};window.sfx=()=>{};window.mis
   for(let k=0;k<120;k++){S.forest.m=1e12;tick(1,false);if(k<40) continue;n++;for(const id of ids) a[id]=(a[id]||0)+bstat[id].f;}
   for(const id of ids) a[id]=+(a[id]/n).toFixed(3);return a;}"""
 # the opening script of test/v255.py: 20 minutes of a fixed buying order
-EARLY=r'''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; the rest of the opening must match */
+EARLY=r'''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;if(typeof mktWaves==='function') mktWaves=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; v2.64.2: Market trucks come in waves. The rest of the opening must match */
   const __t=Date.now();Date.now=()=>__t;let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
   window.toast=()=>{};window.save=()=>{};window.sfx=()=>{};
   S.coins=50;S.totalEarned=0;S.time=0;S.legacy=0;S.runCS=1;S.upgrades={};if(S.ob)S.ob.st="skip";

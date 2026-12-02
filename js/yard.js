@@ -22,7 +22,7 @@ function yardSecs(l){return YARD_SEC*yardMul(l);}
 function yardPrice(l){return Math.max(YARD_COST0*cs()*Math.pow(YARD_GROW,l),YARD_INC_SEC*Math.pow(YARD_INC_GROW,l)*(coinRate||0));}
 function yardCost(l){const y=yardState(),cur=l===undefined||l===y.lvl;l=cur?y.lvl:l;if(l>=YARD_MAX) return Infinity;
   if(!cur) return yardPrice(l);
-  if(y.pl!==l||!(y.price>0)){y.pl=l;y.price=yardPrice(l);}   // v2.64: set once when the level comes up
+  if(y.pl!==l||!(y.price>0)){y.pl=l;y.price=yardPrice(l);}   // v2.64.1: set once when the level comes up (same rule as priceLock)
   return y.price;}
 function buyYard(){const y=yardState(),c=yardCost();if(!(c<Infinity)||S.coins+1e-9<c) return false;S.coins-=c;y.lvl++;
   if(typeof sfx==='function') sfx('buy');if(typeof haptic==='function') haptic(8);

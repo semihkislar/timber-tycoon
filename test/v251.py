@@ -38,7 +38,7 @@ LADDER=r'''()=>{S.runCS=1;coinRate=0;if(S.run){S.run.inc=0;S.run.incE=0;}
   o.daily=typeof DAILY_OPEN==='number'?DAILY_OPEN*cs():500;
   o.logs=canSell('logs'); o.saw=SAW_LOGS;
   return o;}'''
-EARLY=r'''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; the rest of the opening must match */
+EARLY=r'''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;if(typeof mktWaves==='function') mktWaves=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; v2.64.2: Market trucks come in waves. The rest of the opening must match */
   const __t=Date.now();Date.now=()=>__t;let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
   window.toast=()=>{};window.save=()=>{};window.sfx=()=>{};
   S.coins=50;S.totalEarned=0;S.time=0;S.legacy=0;S.runCS=1;S.upgrades={};if(S.ob)S.ob.st='skip';if(S.wx)S.wx.next=1e15;
@@ -105,7 +105,9 @@ with sync_playwright() as p:
         ctx.add_init_script(SEED+init);pg=ctx.new_page()
         pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None);pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.on('response',lambda r:missing.append(r.url) if r.status>=400 and 'favicon' not in r.url else None)
-        pg.goto(url);pg.wait_for_timeout(1100);return pg
+        pg.goto(url);pg.wait_for_timeout(1100);
+        pg.evaluate("()=>{if(typeof priceLock==='function') window.priceLock=function(i,l,f){return f();};}")   # v2.64.1: this suite checks the price formula; the per-level price lock is checked in v264.py
+        return pg
     def touch(pg,bt):
         bt.scroll_into_view_if_needed();bx=bt.bounding_box();vw=pg.viewport_size['width']
         ok(bool(bx) and bx['height']>=44 and bx['x']>=-1 and bx['x']+bx['width']<=vw+2,f'touch target fits ({None if not bx else round(bx["height"])}px)')

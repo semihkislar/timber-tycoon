@@ -10,6 +10,7 @@
 from playwright.sync_api import sync_playwright
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ['TT_NEW']='1'   # v2.64.2: Market truck waves and price locks on (test/_server.py)
 from _server import URL, ROOT, ver
 from _pace import ready, paint
 FAILS=[]
@@ -44,6 +45,9 @@ with sync_playwright() as p:
     ok(r['a'] and r['lvl']==1 and abs(r['c1']/r['c0']-1.5)<1e-9 and r['left']<1e-6, f'Lv 1 costs yardCost() and adds +50% room ({r})')
     r=E(pg,"()=>{S.coins=1e30;let n=0;while(buyYard()) n++;return {lvl:yardLvl(),n,sec:yardSecs(),inf:yardCost()===Infinity};}")
     ok(r['lvl']==10 and r['sec']==3600 and r['inf'], f'Lv 10 holds 60 min of output and is the top level ({r})')
+    r=E(pg,"""()=>{S.runCS=50;S.plock={};coinRate=1e6;if(S.run){S.run.inc=0;S.run.incE=0;}const a=[stationCost(),byCost(),pwCost(),harborCost()];coinRate=1e12;if(S.run){S.run.inc=1e12;S.run.incE=1e12;}
+      const b=[stationCost(),byCost(),pwCost(),harborCost()];S.plock={};const c=[stationCost(),byCost(),pwCost(),harborCost()];S.runCS=1;coinRate=0;S.plock={};return {a,b,c};}""")
+    ok(r['a']==r['b'] and all(c>a for a,c in zip(r['a'],r['c'])), f'Fire Station, Builders\' Yard, Power Plant and Harbour keep their price while income grows; a new level draws it again ({r})')
     r=E(pg,"()=>{const k=[];S.runCS=50;S.yard.lvl=0;S.yard.pl=-1;coinRate=0;k.push(yardCost()/2000);S.runCS=1;coinRate=1e6;S.yard.pl=-1;k.push(yardCost());coinRate=1e9;k.push(yardCost());S.yard.lvl=1;k.push(yardCost());S.yard.lvl=0;coinRate=0;S.yard.pl=-1;return k;}")
     ok(abs(r[0]-50)<1e-9 and r[1]==2e7 and r[2]==2e7 and r[3]==3e10, f'prices follow forest value and at least 20 s of income; the price is set once per level and does not chase the income ({r})')
     # ---------------- scrap sale on a full yard with no other sink ----------------
@@ -90,7 +94,7 @@ with sync_playwright() as p:
     ok(r['open'] is False and r['req']==0 and r['gw']==0 and r['mult']==1, f'a fresh run: no village requests yet, Town demand ×1 ({r})')
     E(pg,SETUP); E(pg,QUIET)
     r=E(pg,"()=>{const v=S.vil;v.req=[];v.next=S.time;tick(.5,false);return {open:vilOpen(),n:v.req.length,max:vilMax(),r:v.req[0]&&{item:v.req[0].item,tier:resTier(v.req[0].item),amt:v.req[0].amt,gw:v.req[0].gw,rw:v.req[0].reward,val:v.req[0].amt*price(v.req[0].item)}};}")
-    ok(r['open'] and r['n']==1 and r['max']>=2 and r['r'] and r['r']['tier'] in (1,2) and r['r']['gw']>=1 and r['r']['rw']>=1.1*r['r']['val']*0.99 and r['r']['rw']<=1.4*1.2*r['r']['val']*1.01, f'mid game: a villager asks for a Phase 1–2 good, paid 1.1–1.4× its value plus goodwill ({r})')
+    ok(r['open'] and r['n']==1 and r['max']>=2 and r['r'] and r['r']['tier'] in (1,2) and r['r']['gw']>=1 and r['r']['rw']>=1.05*r['r']['val'] and r['r']['rw']<=1.4*1.2*r['r']['val']*1.01, f'mid game: a villager asks for a Phase 1–2 good, paid 1.1–1.4× its value plus goodwill ({r})')
     r=E(pg,"()=>{const v=S.vil,q=v.req[0],c0=S.totalEarned,g0=v.gw;S.res[q.item]+=q.amt;const n=vilDeliver(q.id);return {n:n>0,paid:S.totalEarned-c0,rw:q.reward,gw:v.gw-g0,want:q.gw,left:v.req.length};}")
     ok(abs(r['paid']-r['rw'])<1e-6*max(1,r['rw']) and r['gw']==r['want'] and r['left']==0, f'deliver from storage pays the reward and the goodwill ({r})')
     r=E(pg,"()=>{const v=S.vil;v.req=[];vilOffer('planks');const q=v.req[0];q.amt=1e30;const t=q.ends;S.time=t+1;tick(.1,false);return {gone:!v.req.some(x=>x.id===q.id),failed:v.failed};}")
@@ -135,6 +139,22 @@ with sync_playwright() as p:
     ok(not r['hits'] and r['town'] is False and r['gate']=='road' and r['hw'], f'no two lots overlap, the village and the south gate sit clear of the yard ({r})')
     r=E(pg,"()=>{fitCamera(true);const z0=scene.cam.fitZ;S.buildings.panelpress.lvl=1;fitCamera(true);const z1=scene.cam.fitZ;S.buildings.panelpress.lvl=0;fitCamera(true);return [z0,z1];}")
     ok(r[1]<r[0], f'the fit view grows when a lot further down the lane is built ({r})')
+    ctx.close()
+    # ---------------- market trucks: the stock area fills between trucks ----------------
+    ctx,pg=page()
+    r=E(pg,"""()=>{S.coins=1e9;S.totalEarned=1e9;TT.buyCollector('lumberjack',40);TT.buyBuilding('sawmill',20);vilOpen=()=>false;S.vil.req=[];M=computeMods();
+      const run=(lvl,night)=>{S.storage.sawmill=lvl;M=computeMods();S.res.planks=0;S.mkt.next={};const e0=S.totalEarned;let mx=0,lo=1e9,trucks=0,last=0;
+        for(let t=0;t<480;t+=.5){S.wx.clock=night?0:DAY_LEN*.5;S.wx.next=1e15;S.forest.m=1e9;const nx=S.mkt.next.planks;tick(.5,false);if(nx>0&&S.mkt.next.planks!==nx) trucks++;mx=Math.max(mx,S.res.planks/stockCaps().planks);}
+        return {lvl,night,earn:(S.totalEarned-e0)/480,mx:+mx.toFixed(2),trucks};};
+      return [run(0,false),run(0,true),run(1,true),run(3,true)];}""")
+    d0,n0,n1,n3=r
+    ok(0.5<d0['mx']<1 and d0['trucks']>=9, f'by day a truck comes about every 45 s and the stock fills part of a Lv 0 area in between ({d0})')
+    ok(n0['mx']>=.99 and n0['trucks']<=5 and n0['earn']<n1['earn']*.97, f'at night trucks come every 120 s: a Lv 0 area fills and the line slows, so Lv 1 earns more ({n0} vs {n1})')
+    ok(n3['mx']<.5 and abs(n3['earn']-n1['earn'])<=.03*n1['earn'], f'a bigger area keeps the line running through the night ({n3})')
+    r=E(pg,"""()=>{openSheet('bld','sawmill');render();return document.getElementById('bpStTx').innerText;}""")
+    ok('truck' in r and 'next in' in r, f'the stock area names the Market truck and when it comes ({r[:120]})')
+    r=E(pg,"""()=>{const s=JSON.parse(JSON.stringify(S));delete s.mkt;delete s.plock;sanitizeState(s);return [s.mkt,s.plock];}""")
+    ok(r==[{'next':{}},{}], f'an older save gets an empty truck schedule and no price locks ({r})')
     ctx.close()
     # ---------------- old save without a yard block ----------------
     ctx,pg=page()

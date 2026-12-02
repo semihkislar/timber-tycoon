@@ -66,7 +66,7 @@ with sync_playwright() as p:
         ctx.add_init_script((SEED if seed else '')+HOLD+init+CAPJS); pg=ctx.new_page()
         pg.on('pageerror',lambda e: errs.append(f'{tag}{e}')); pg.on('console',lambda m: errs.append(f'{tag}console: {m.text}') if m.type=='error' else None)
         pg.on('response',lambda r: missing.append(r.url) if r.status>=400 and 'favicon' not in r.url else None)
-        pg.goto(url,wait_until='domcontentloaded'); ready(pg); E(pg,"(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;})()"); E(pg,QUIET); return ctx,pg   # v2.64: village requests off; this suite measures the yard overflow
+        pg.goto(url,wait_until='domcontentloaded'); ready(pg); E(pg,"(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;if(typeof mktWaves==='function') mktWaves=()=>false;})()"); E(pg,QUIET); return ctx,pg   # v2.64: village requests off; this suite measures the yard overflow
     # ---------------- version + rules ----------------
     ctx,pg=page()
     ok(ver(E(pg,'TT.VERSION'))>=(2,40),f"VERSION >= 2.40 ({E(pg,'TT.VERSION')})")

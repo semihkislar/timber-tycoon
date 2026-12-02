@@ -27,7 +27,7 @@ STAGE='''((lv,pl,pp,ds,rep)=>{S.ach={};window._realAch=window._realAch||checkAch
  for(const id in F) F[id]/=n;const sold=r=>rates[r]&&rates[r].p>0?rates[r].s/rates[r].p:0;
  return {f:F,v:v/120,vs:sold('veneer'),ps:sold('plywood'),panels:rates.panels?rates.panels.c:0,full:Object.keys(full)};})'''
 # deterministic early game (seeded RNG, frozen weather, no events): 2 h of greedy buying; the reference was taken from v2.32
-EARLY='''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; the rest of the opening must match */
+EARLY='''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;if(typeof mktWaves==='function') mktWaves=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; v2.64.2: Market trucks come in waves. The rest of the opening must match */
   let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};S.coins=50;
  const want=['sawmill','chipper','kiln','carpentry','peeler','pellet','paper','furniture'];
  for(let k=0;k<14400;k++){if(k%4==0){TT.buyCollector('lumberjack',1);if(S.collectors.lumberjack>=10) TT.buyCollector('chainsaw',1);if(S.collectors.chainsaw>=10) TT.buyCollector('truck',1);

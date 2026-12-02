@@ -5,7 +5,17 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
-## [2.64.1] — 2026-12-01
+## [2.64.2] — 2026-12-01
+
+**Stock areas matter again, and prices sit still.**
+
+### Changed
+- **Market trucks come in waves** (`js/premium.js`, `mktPick`). Auto-sell used to empty a stock area every tick, so it never filled and a bigger one was never needed. Now the Town Market sends a truck for each good every 45 s by day and every 2 min at night, and it takes the whole surplus. Between trucks the goods pile up. A Lv 0 stock area (1 min) fills before the night truck and the line slows to what the next buildings use; Lv 1 (2 min) and up keep it running. Trucks for different goods arrive in staggered slots. Offline catch-up, orders, contracts and village requests are unchanged. Truck sales count into income/s as a 60 s average, so the HUD does not jump.
+- **A stock area is sized on what the building really makes.** Capacity used the building's full speed, so a Sawmill running at 16 % on logs had a "2 min" area that held 12 minutes of its real output. It now uses the input-limited pace, smoothed over 20 s.
+- **Prices are set once per level** (`priceLock`). The Fire Station, Builders' Yard, Power Plant and Harbour asked for at least a few seconds of the live income, so their buttons kept running away while income grew. A level's price is now drawn when that level comes up and kept until it is bought; a Replant draws it again. The Log Yard follows the same rule.
+- Suites that compare the opening with an older release also turn the truck waves off for that comparison; The older suites load the page through `test/_server.py` with `window.__ttLegacy`, which turns the truck waves, the stock pace and the price lock off so they keep measuring the earlier economy; `test/v264.py` sets `TT_NEW=1` and checks the new rules. `test/v264.py` covers the trucks, the stock pace and the locks.
+
+ — 2026-12-01
 
 ### Fixed
 - **Village requests could not be reached.** While Timber-frame Houses ran, the Town sheet was rebuilt every time the house-kit count moved, so it jumped back to the top before you could scroll down to the requests and services. The card is now rebuilt only when the stage changes; the count, the bar and the goal line update in place, and a rebuild keeps the scroll position.

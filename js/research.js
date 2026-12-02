@@ -262,7 +262,7 @@ const CITIES=[
 const HOME={name:'Bartın',x:.67,y:.355};   // our mill: Black Sea timber coast
 const CMAP={}; CITIES.forEach(c=>CMAP[c.id]=c);
 function harborLvl(){return (S.trade&&S.trade.lvl)||0;}
-function harborCost(){let l=+harborLvl();if(!(l>=0)||!isFinite(l)) l=0;return keptCoin(HARBOR_COST*Math.pow(4,l),HB_SEC[Math.min(HB_SEC.length-1,l|0)]);}
+function harborCost(){let l=+harborLvl();if(!(l>=0)||!isFinite(l)) l=0;return priceLock('harbor',l,()=>keptCoin(HARBOR_COST*Math.pow(4,l),HB_SEC[Math.min(HB_SEC.length-1,l|0)]));}   // v2.64.1: set once per level
 function routeCost(c){if(!c||!(c.cost>0)) return Infinity;return keptCoin(c.cost,ROUTE_SEC[c.id]||30);}
 function harborAvail(){return S.buildings.furniture.lvl>0||harborLvl()>0;}
 function slots(mode){const l=harborLvl();if(!l) return 0;return mode==='ship'?Math.ceil(l/2):1+(l>=3?1:0);}

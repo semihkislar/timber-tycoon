@@ -25,7 +25,8 @@ function pwLogUse(){let t=0;for(const b of BUILDINGS){if(!b.inp.logs) continue;c
 const PW_PERKS=[[1,'Boiler house, turbine hall, chimney and substation'],[3,'Cooling tower'],[5,'Twin fuel silos with a feed conveyor'],[7,'Second chimney'],[10,'Gold trim and the ★ flag']];
 function pwState(){if(!S.power||typeof S.power!=='object') S.power={lvl:0,on:true,fuel:'mix',logs:'surplus',res:60,eff:0,burn:{}};return S.power;}
 function pwLvl(){const n=+(S.power&&S.power.lvl);return (n>0&&isFinite(n))?Math.min(PW_MAX,Math.floor(n)):0;}
-function pwCost(l){if(l===undefined) l=pwLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return keptCoin(PW_COST*Math.pow(PW_SCALE,l),PW_SEC[Math.min(PW_SEC.length-1,l|0)]);}
+function pwAsk(l){return keptCoin(PW_COST*Math.pow(PW_SCALE,l),PW_SEC[Math.min(PW_SEC.length-1,l|0)]);}
+function pwCost(l){const cur=l===undefined||+l===pwLvl();if(l===undefined) l=pwLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return cur?priceLock('power',l,()=>pwAsk(l)):pwAsk(l);}   // v2.64.1: set once per level
 function pwUnlocked(){return pwLvl()>0||S.buildings.pellet.lvl>0;}
 function pwVisible(){return pwLvl()>0||S.buildings.kiln.lvl>0||S.buildings.pellet.lvl>0;}
 function pwShare(l){l=l===undefined?pwLvl():l;return l?.15+.015*l:0;}

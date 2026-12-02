@@ -22,7 +22,8 @@ function byState(){let B=S.builders;if(!B||typeof B!=='object') B=S.builders=byF
   if(!BY_PLANS[B.plan]) B.plan='ms'; if(!BY_BUDGETS.includes(B.budget)) B.budget=.25; B.lvl=Math.max(0,Math.min(BY_MAX,B.lvl|0));
   return B;}
 function byLvl(){return (S.builders&&S.builders.lvl)||0;}
-function byCost(l){if(l===undefined) l=byLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return keptCoin(BY_COST*Math.pow(BY_SCALE,l),BY_SEC[Math.min(BY_SEC.length-1,l|0)]);}
+function byAsk(l){return keptCoin(BY_COST*Math.pow(BY_SCALE,l),BY_SEC[Math.min(BY_SEC.length-1,l|0)]);}
+function byCost(l){const cur=l===undefined||+l===byLvl();if(l===undefined) l=byLvl();l=+l;if(!(l>=0)||!isFinite(l)) l=0;return cur?priceLock('builders',l,()=>byAsk(l)):byAsk(l);}   // v2.64.1: set once per level
 function byBuiltCount(){let n=0;for(const b of BUILDINGS) if(!b.premium&&!b.tech&&S.buildings[b.id]&&S.buildings[b.id].lvl>0) n++;return n;}
 function byUnlocked(){return byLvl()>0||byBuiltCount()>=3;}
 function byVisible(){return byLvl()>0||byBuiltCount()>=2;}

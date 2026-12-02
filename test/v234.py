@@ -39,7 +39,7 @@ SIMX='''(()=>{const R=window._R[window._R.length-1];return {done:(S.orders.chDon
 def sim(p,strong,runs=5):
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':1280,'height':800},service_workers='block'); ctx.add_init_script(HOLD+CLEAR)
     pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.goto(URL,wait_until='domcontentloaded'); ready(pg)   # v2.64: the village is off, so the project sims keep their old random stream
-    pg.evaluate("(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;S.events=[];S.nextEvent=S.time+1e12;S.fires={};S.fireCool=1e12;window._strong=%d;"%strong+
+    pg.evaluate("(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;if(typeof mktWaves==='function') mktWaves=()=>false;S.events=[];S.nextEvent=S.time+1e12;S.fires={};S.fireCool=1e12;window._strong=%d;"%strong+
       # every step as it unlocks, recorded right when it is sized (prices can move later, e.g. a VIP Rush ending)
       "const f=chStepOrder;window.chStepOrder=function(ch,i){const o=f(ch,i);const R=window._R&&window._R[window._R.length-1];if(R) R.s.push({j:i,live:1,it:o.item,amt:o.amt,rw:o.reward,val:o.amt*price(o.item),inc:ordInc(),cs:cs(),m:(RMAP[o.item].premium?1.25:1)*mgrOrders()*(M.orderPay||1)*CH_STEP[i]});return o;};})()")
     R=pg.evaluate(f"({open(os.path.join(HERE,'sim_v218.js')).read()})({{runs:{runs},maxMin:30,hook:{json.dumps(SIMHOOK)},extra:{json.dumps(SIMX)}}})")

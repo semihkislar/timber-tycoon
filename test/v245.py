@@ -24,7 +24,9 @@ with sync_playwright() as p:
         ctx.add_init_script(SEED+init);pg=ctx.new_page()
         pg.on('console',lambda m:errs.append(m.text) if m.type=='error' else None);pg.on('pageerror',lambda e:errs.append(str(e)))
         pg.on('response',lambda r:missing.append(r.url) if r.status>=400 and 'favicon' not in r.url else None)
-        pg.goto(URL);pg.wait_for_timeout(1300);return pg
+        pg.goto(URL);pg.wait_for_timeout(1300);
+        pg.evaluate("()=>{if(typeof priceLock==='function') window.priceLock=function(i,l,f){return f();};}")   # v2.64.1: this suite checks the price formula; the per-level price lock is checked in v264.py
+        return pg
     pg=page()
     ok(ver(E(pg,'TT.VERSION'))>=(2,45),f"VERSION >= 2.45 ({E(pg,'TT.VERSION')})")
     m=re.search(r"timber-tycoon-v([\d.]+)'",open(ROOT+'/sw.js').read());ok(m and ver(m.group(1))>=(2,45),'service-worker cache bumped')

@@ -21,7 +21,7 @@ LINES=[['peelknife','peeler'],['carriage','beamsaw'],['daylight','plymill'],['rf
 # for Date.now() to move, and a check keyed off the wall clock (a toast merge, an achievement
 # stamp that a later read treats as "just now") shifts total earned by a few thousand. Pin the
 # clock for the sim so a loaded run matches the v2.46 snapshot the same way a quiet one does.
-EARLY='''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; the rest of the opening must match */
+EARLY='''(()=>{if(typeof vilOpen==='function') vilOpen=()=>false;if(typeof mktWaves==='function') mktWaves=()=>false;   /* v2.64: the village asks for goods from the Sawmill on; v2.64.2: Market trucks come in waves. The rest of the opening must match */
   const __t=Date.now();Date.now=()=>__t;let sd=12345;Math.random=()=>{sd=(sd*1103515245+12345)%2147483648;return sd/2147483648;};
  S.coins=50;S.totalEarned=0;S.time=0;S.events=[];S.nextEvent=75;S.clicks=0;if(S.wx){S.wx.next=1e15;S.wx.w='clear';}if(S.ob)S.ob.st='skip';
  if(S.mish)S.mish.next=1e15;S.fires={};if(S.orders)S.orders.next=1e15;S.upgrades={};

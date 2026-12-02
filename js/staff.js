@@ -84,7 +84,8 @@ const STATION_SEC=[15,45,120,300,600];
 function stationLvl(){return (S.station&&S.station.lvl)||0;}
 function stationBase(l){return STATION_COST*Math.pow(6,l);}
 function stationInc(){return typeof mishInc==='function'?mishInc():Math.max(coinRate||0,2*cs());}
-function stationCost(l){l=l===undefined?stationLvl():Math.max(0,Math.min(STATION_MAX-1,Math.floor(l)||0));return Math.max(stationBase(l)*cs(),STATION_SEC[l]*stationInc());}
+function stationAsk(l){return Math.max(stationBase(l)*cs(),STATION_SEC[l]*stationInc());}
+function stationCost(l){const cur=l===undefined||l===stationLvl();l=l===undefined?stationLvl():Math.max(0,Math.min(STATION_MAX-1,Math.floor(l)||0));return cur?priceLock('station',l,()=>stationAsk(l)):stationAsk(l);}   // v2.64.1: set once per level
 function stationVisible(){return stationLvl()>0||S.buildings.kiln.lvl>0||S.fireStats.n>0;}
 function stationDelay(){const l=stationLvl();const cut=typeof staffFireDelayCut==='function'?staffFireDelayCut():0;return Math.max(4,20-3*l-cut);}
 function stationSpray(){return 1.5+.5*stationLvl();}

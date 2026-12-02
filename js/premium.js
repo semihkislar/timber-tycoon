@@ -2,27 +2,49 @@
 
 /* ===================== v2.2: STORAGE, PREMIUM AREA, CLIENT ORDERS ===================== */
 /* ---------- storage (stock areas) ---------- */
-const STO_MAX=8, STO_BASE_SEC=60, STO_SPEED=.05;
+const STO_MAX=8, STO_BASE_SEC=60, STO_SPEED=.05, STO_FI_SEC=20, STO_FI_MIN=.05;
 function stoLvl(id){return (S.storage&&S.storage[id])||0;}
 function stoBonus(id){return 1+STO_SPEED*stoLvl(id);}
 function stoSec(l){return STO_BASE_SEC*Math.pow(2,l);}
 function stoCost(id){const b=BMAP[id],l=stoLvl(id);return b.cost*cs()*5*Math.pow(5,l);}
-// capacity (units) per resource = sum over built producers of (output/s at full speed) x seconds of storage
+// capacity (units) per resource = sum over built producers of (output/s) x seconds of storage
+// v2.64.2: output/s is the pace the inputs allow (bstat.fi, smoothed over ~20 s), not the full speed: a log-starved Sawmill
+// at 16% used to get a "2 min" stock area that really held 12 min of what it made, so it never filled
+function stoPace(id){if(typeof window!=='undefined'&&window.__ttLegacy) return 1;const bs=bstat[id];const f=bs&&isFinite(bs.fi)?bs.fi:1;return Math.max(STO_FI_MIN,Math.min(1,f));}
 function stockCaps(){
   const c={}; for(const r of RES) c[r.id]=0; const has={};
-  for(const b of BUILDINGS){const st=S.buildings[b.id]; if(!st.lvl) continue; const sp=bSpeed(b.id), sec=stoSec(stoLvl(b.id))*mgrSto(b.id);
+  for(const b of BUILDINGS){const st=S.buildings[b.id]; if(!st.lvl) continue; const sp=bSpeed(b.id)*stoPace(b.id), sec=stoSec(stoLvl(b.id))*mgrSto(b.id);
     for(const k in b.out){c[k]+=b.out[k]*sp*sec*chainYield(b.id);has[k]=1;}
     if(b.id==='sawmill'&&M.sawdust){c.chips+=2*sp*sec;has.chips=1;}}
   for(const r of RES) c[r.id]=has[r.id]?Math.max(50,c[r.id]):Infinity;
   return c;
 }
-function bldCap(id){const b=BMAP[id],st=S.buildings[id];if(!st.lvl) return 0;let t=0;const sp=bSpeed(id),sec=stoSec(stoLvl(id))*mgrSto(id);for(const k in b.out) t+=b.out[k]*sp*sec;return Math.max(50,t);}
+function bldCap(id){const b=BMAP[id],st=S.buildings[id];if(!st.lvl) return 0;let t=0;const sp=bSpeed(id)*stoPace(id),sec=stoSec(stoLvl(id))*mgrSto(id);for(const k in b.out) t+=b.out[k]*sp*sec;return Math.max(50,t);}
 function buyStorage(id){
   const l=stoLvl(id); if(l>=STO_MAX||!S.buildings[id].lvl) return false; const c=stoCost(id); if(S.coins+1e-9<c) return false;
   S.coins-=c; S.storage[id]=l+1; M=computeMods(); sfx('buy');
   toast(`📦 <b>${BMAP[id].name}</b> storage → Lv ${l+1}: holds ${fmtTime(stoSec(l+1))} of output, +${Math.round(STO_SPEED*100)}% loading speed`);
   if(typeof stoPoof==='function') stoPoof(id); return true;
 }
+/* ---------- v2.64.2 market trucks ----------
+   Auto-sell no longer drains a stockpile every tick. The Town Market sends a truck for each good every MKT_DAY_GAP s by day
+   and every MKT_NIGHT_GAP s at night (isNight); it takes the whole surplus above the downstream buffer. Between trucks the
+   goods pile up in the building's stock area. A small stock area fills before the truck comes and the line slows to what
+   the next buildings use; a bigger one keeps it running through the night. Goods the factory makes are picked up in
+   staggered slots (mktPhase), so trucks do not all arrive at once. Offline catch-up and orders are unchanged.
+   S.mkt.next[good] = game time of that good's next truck. */
+const MKT_DAY_GAP=45, MKT_NIGHT_GAP=120;
+function mktWaves(){return !(typeof window!=='undefined'&&window.__ttLegacy);}   // the older test suites load the page with __ttLegacy (test/_server.py)
+function mktGap(){return typeof isNight==='function'&&isNight()?MKT_NIGHT_GAP:MKT_DAY_GAP;}
+function mktPhase(id){let h=0;for(let k=0;k<id.length;k++) h=(h*31+id.charCodeAt(k))>>>0;return (h%997)/997;}
+function mktState(){let m=S.mkt;if(!m||typeof m!=='object'||Array.isArray(m)||!m.next||typeof m.next!=='object') m=S.mkt={next:{}};return m;}
+// goods whose truck is here this tick (null: every good sells every tick, the pre-v2.64.2 rule)
+function mktPick(offline){if(!mktWaves()||offline) return null;const m=mktState(),out={},g=mktGap();
+  for(const r of RES){const id=r.id;if(!canSell(id)) continue;let t=m.next[id];
+    if(!(t>0)||!isFinite(t)||t>S.time+MKT_NIGHT_GAP*1.01) t=m.next[id]=S.time+mktPhase(id)*g;
+    if(S.time>=t){out[id]=1;m.next[id]=S.time+g;}}
+  return out;}
+function mktNextIn(id){const m=S.mkt&&S.mkt.next;const t=m&&m[id];return t>0?Math.max(0,t-S.time):0;}
 /* ---------- premium area ---------- */
 const PREM_UNLOCK=2e6, PREM_LVL_BONUS=0.25, PREM_MAX=5;
 function premCost(){const l=S.premium.lvl;return (l?PREM_UNLOCK*Math.pow(12,l):PREM_UNLOCK)*cs();}
@@ -482,7 +504,10 @@ function updateStorageBlock(b){
   const l=stoLvl(b.id), outs=Object.keys(b.out), k=outs[0], caps=stockCaps(), cap=caps[k], have=S.res[k], fr0=cap<Infinity?Math.min(1,have/cap):0, full=!!(bstat[b.id]&&bstat[b.id].full);
   $('bpStLv').textContent='Lv '+l; const ch=$('bpStChip'); ch.className='chip'+(full?' bad':fr0>.8?' off':''); ch.textContent=full?'⛔ FULL — production paused':`${fmt(have)} / ${fmt(cap)} ${RMAP[k].name}`;
   $('bpStBi').style.width=(fr0*100).toFixed(1)+'%'; $('bpStBar').className='bar'+(full?' bad':fr0>.8?' warn':'');
-  const as=!!S.autosell[k]; const tx=`Holds <b>${fmtTime(stoSec(l))}</b> of output · +${Math.round(STO_SPEED*100*l)}% loading speed. ${as?`Auto-sell is <b>on</b>, so surplus ships out and the stockpile stays low.`:`Auto-sell is <b>off</b>: stock builds up for orders. When it's full the building pauses.`}`;
+  const as=!!S.autosell[k], wv=mktWaves()&&canSell(k), nx=wv?Math.ceil(mktNextIn(k)):0, night=typeof isNight==='function'&&isNight();
+  const tx=`Holds <b>${fmtTime(stoSec(l))}</b> of output · +${Math.round(STO_SPEED*100*l)}% loading speed. ${!as?`Auto-sell is <b>off</b>: stock builds up for orders. When it's full the building pauses.`
+    :wv?`🚚 The Market truck takes the surplus every <b>${fmtTime(MKT_DAY_GAP)}</b> by day and <b>${fmtTime(MKT_NIGHT_GAP)}</b> at night${night?' (night now)':''} · next in <b>${fmtTime(nx)}</b>. ${stoSec(l)<MKT_NIGHT_GAP?`This stock area fills before the night truck comes, and the line slows meanwhile.`:`The stock area outlasts the longest gap, so the line keeps running.`}`
+    :`Auto-sell is <b>on</b>, so surplus ships out and the stockpile stays low.`}`;
   const te=$('bpStTx'); if(te._t!==tx){te.innerHTML=tx;te._t=tx;}
   const kb=$('bpStKeep'); kb.checked=!as; $('bpStKeepL').textContent='Keep stock';
   const sb=$('bpStBuy'); const c=stoCost(b.id); const sh=l>=STO_MAX?'Max storage':costBtnHtml(`📦 Bigger stockpile → Lv ${l+1}`,c); if(sb._h!==sh){sb.innerHTML=sh;sb._h=sh;} sb.disabled=l>=STO_MAX||S.coins+1e-9<c;
