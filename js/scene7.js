@@ -3,44 +3,81 @@
 /* ===================== v2.2 SCENE: premium area, stockpiles, premium trucks, client van ===================== */
 const GOLD='#d8a930', GOLD_L='#f5d36a', WALNUT='#4a2c1c', SLATE='#3a3430';
 /* ---------- ground (inside cached chunks) ---------- */
-// v2.21.1: Phase 3 is its own row beyond Phase 2. The row is a band in lane coordinates (u along the lane, v across it),
-// so on screen it is an upright strip parallel to rows I and II. Paving is laid in u/v pavers (screen-square stone setts),
-// visibly different from the diamond yard tiles of the factory.
+// v2.21.1: Phase 3 is its own row beyond Phase 2, a band in lane coordinates (u along the lane, v across it).
+// v2.65: the band is paved with the same isometric diamonds as the yard. Lighter diamonds mark the forklift
+// aisle and the gap in front of each back-column workshop. PUV stays for signs that sit on a lane coordinate.
 function PUV(u,v,z){return [v*HW,u*HH-(z||0)];}
 function uvRect(ctx,u0,v0,u1,v1,c,st){fillP(ctx,[PUV(u0,v0),PUV(u0,v1),PUV(u1,v1),PUV(u1,v0)],c,st);}
+function premIn(u,v){const R=PROW;return (u>=R.u0&&u<R.u1&&v>=R.v0&&v<R.v1)||(u>=R.u0&&u<R.u1&&v>=-12.72&&v<-11.12);}
+function premCover(i,j){
+  const pts=[[i,j],[i+1,j],[i+1,j+1],[i,j+1],[i+.5,j+.5]];
+  for(const [a,b] of pts) if(premIn(a+b,a-b)) return true;
+  for(const id in PGATES){const gu=PGATES[id];
+    for(const [a,b] of pts){const u=a+b,v=a-b;if(Math.abs(u-gu)<=1.15&&v>=-12.85&&v<-10.75) return true;}}
+  return false;
+}
+function premRaised(i,j){const u=i+.5+j+.5,v=i+.5-(j+.5),R=PROW;return u>=R.u0&&u<R.u1&&v>=R.v0&&v<R.v1;}
+function premLane(i,j){
+  const u=i+.5+j+.5,v=i+.5-(j+.5),R=PROW;
+  if(u>=R.u0-.2&&u<R.u1+.2&&v>=R.va-1.25&&v<-11.05) return true;
+  for(let k=0;k<PSLOT_B.length;k++){const su=PSLOT_B[k];if(Math.abs(u-su)<=1.65&&v>=R.vb+1.15&&v<=R.va+.35) return true;}
+  for(const id in PGATES){const gu=PGATES[id];if(Math.abs(u-gu)<=1.15&&v>=-12.85&&v<-10.75) return true;}
+  return false;
+}
+function premPlinth(i,j){
+  if(!(S.premium&&S.premium.lvl>0)) return false;
+  const a=i+.5,b=j+.5;
+  for(const bd of PREM_BLD){const L=LOTS[bd.id],e=(L.bs0||2.45)*.46;if(Math.abs(a-L.ci)<=e&&Math.abs(b-L.cj)<=e) return true;}
+  return false;
+}
 function drawPremGround(ctx,x0,y0,x1,y1){
-  const R=PROW, bx0=R.v0*HW-60, bx1=Math.max(R.v1,-8)*HW+60, by0=R.u0*HH-60, by1=(PROAD_J+hwI(PROAD_J)+1)*HH+60;
+  const R=PROW, bx0=R.v0*HW-80, bx1=Math.max(R.v1,-8)*HW+80, by0=R.u0*HH-80, by1=(PROAD_J+hwI(PROAD_J)+1)*HH+80;
   if(bx1<x0||bx0>x1||by1<y0||by0>y1) return;
   const open=S.premium&&S.premium.lvl>0;
-  // Phase 2 → 3 forklift lanes across the verge (always visible once the row is open, so the hand-off reads)
-  uvRect(ctx,PROW.u0,-12.62,PROW.u1,-11.2,open?'#b9b2a6':'#c7bba3');
-  if(open){ctx.strokeStyle='rgba(245,200,76,.9)';ctx.lineWidth=2;ctx.beginPath();for(const v of [-11.28]){const a=PUV(PROW.u0+.2,v),b=PUV(PROW.u1-.2,v);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();}
-  for(const id in PGATES){const u=PGATES[id];
-    uvRect(ctx,u-.85,-12.65,u+.85,-10.9,open?'#a29a8d':'#c7bba3');
-    if(open){ctx.fillStyle='rgba(245,200,76,.85)';for(let v=-12.4;v<-11;v+=.55){const a=PUV(u-.55,v),b=PUV(u+.55,v+.22);ctx.fillRect(a[0],a[1],b[0]-a[0]+3,3);}}}
-  // raised plinth lip on the front (south) edge
-  fillP(ctx,[PUV(R.u1,R.v0),PUV(R.u1,R.v1),PUV(R.u1,R.v1,-5),PUV(R.u1,R.v0,-5)],open?'#2a2420':'#9a8e78');
-  // pavers: running-bond setts, one per u unit × half v unit
-  for(let u=Math.floor(R.u0);u<R.u1;u++){const off=(u&1)?.25:0;
-    for(let v=R.v0-off;v<R.v1;v+=.5){const va=Math.max(R.v0,v),vb=Math.min(R.v1,v+.5),ua=Math.max(R.u0,u),ub=Math.min(R.u1,u+1);if(vb<=va||ub<=ua) continue;
-      const h=hash2(u*3+7,Math.round(v*2)+90);let c;
-      if(open){const aisle=Math.abs((va+vb)/2-R.va)<.7;c=aisle?(h>.5?'#c2ab84':'#b9a27c'):(h>.66?'#6e5b4c':h>.33?'#665446':'#5e4d41');}
-      else c=h>.5?'#bdb19a':'#b5a891';
-      uvRect(ctx,ua,va,ub,vb,c);}}
-  ctx.strokeStyle=open?'rgba(0,0,0,.28)':'rgba(110,95,70,.18)';ctx.lineWidth=1;ctx.beginPath();
-  for(let u=Math.ceil(R.u0);u<R.u1;u++){const a=PUV(u,R.v0),b=PUV(u,R.v1);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
-  if(open){
-    // gold inlay borders + aisle edge lines
-    ctx.strokeStyle='rgba(245,211,106,.6)';ctx.lineWidth=1.5;ctx.beginPath();
-    for(const v of [R.va-.72,R.va+.72]){const a=PUV(R.u0+.3,v),b=PUV(R.u1-.3,v);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}
-    ctx.stroke();ctx.strokeStyle=GOLD;ctx.lineWidth=1;pth(ctx,[PUV(R.u0+.15,R.v0+.15),PUV(R.u0+.15,R.v1-.15),PUV(R.u1-.15,R.v1-.15),PUV(R.u1-.15,R.v0+.15)]);ctx.stroke();
-    // marble pads with gold inlay under each workshop
-    for(const b of PREM_BLD){const L=LOTS[b.id],e=(L.bs0+.42)/2+.18;const pts=[P(L.ci-e,L.cj-e),P(L.ci+e,L.cj-e),P(L.ci+e,L.cj+e),P(L.ci-e,L.cj+e)];
-      fillP(ctx,pts.map(p=>[p[0],p[1]+3]),'#1e1a17');fillP(ctx,pts,'#2f2a26');ctx.strokeStyle=GOLD;ctx.lineWidth=1.4;pth(ctx,pts);ctx.stroke();}
+  const u0=Math.floor(y0/HH)-2,u1=Math.ceil(y1/HH)+1,v0=Math.floor(x0/HW)-2,v1=Math.ceil(x1/HW)+2;
+  const tiles=[];
+  for(let u=u0;u<=u1;u++) for(let v=v0;v<=v1;v++){
+    if((u+v)&1) continue; const i=(u+v)/2,j=(u-v)/2; if(premCover(i,j)) tiles.push([i,j]);
   }
-  // ground lettering at the head of the row (painted on the setts, foreshortened like the ground plane)
-  {const p=PUV(R.u1-2.5,(R.v0+R.v1)/2);ctx.save();ctx.translate(p[0],p[1]);ctx.scale(1,.5);ctx.font='900 30px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle=open?'rgba(245,211,106,.82)':'rgba(120,100,70,.45)';ctx.fillText('III · PREMIUM',0,0);ctx.restore();}
+  const lip=SEAS===3?'#b4bfc8':'#8d7560', lipL=SEAS===3?'#d5dee6':'#b09678';
+  for(const [i,j] of tiles){if(!premRaised(i,j)) continue;
+    if(!premRaised(i+1,j)) fillP(ctx,[P(i+1,j),P(i+1,j+1),P(i+1,j+1,-5),P(i+1,j,-5)],lip);
+    if(!premRaised(i,j+1)) fillP(ctx,[P(i,j+1),P(i+1,j+1),P(i+1,j+1,-5),P(i,j+1,-5)],lipL);}
+  for(const [i,j] of tiles){
+    const lane=premLane(i,j),pl=premPlinth(i,j),h=hash2(i+80,j+20),alt=(i+j)&1; let c;
+    if(!open) c=alt?'#c9bea8':'#bfb39c';
+    else if(SEAS===3) c=lane?(alt?'#e7eef3':'#dce5ec'):pl?(alt?'#f5f8fa':'#e7eef3'):(alt?'#eef3f6':'#e2e9ee');
+    else if(pl) c=alt?'#efe4d4':'#e4d5c2';
+    else if(lane) c=h>.9?'#efe6d4':(alt?'#e6dcc8':'#ddd2bb');
+    else c=h>.88?'#c2b197':(alt?'#d4c6b0':'#cbbba3');
+    fillP(ctx,[P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)],c);
+    if(lane){ctx.strokeStyle='rgba(120,96,60,.22)';ctx.lineWidth=1;ctx.beginPath();
+      let p=P(i+.5,j),q=P(i+.5,j+1);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);p=P(i,j+.5);q=P(i+1,j+.5);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}
+    else if(open&&h>.8&&SEAS!==3){const [x,y]=P(i+.3+h*.35,j+.45);ell(ctx,x,y,1.5,.9,'rgba(90,70,40,.26)');}
+  }
+  ctx.strokeStyle=open?'rgba(120,90,50,.16)':'rgba(110,95,70,.14)';ctx.lineWidth=1;ctx.beginPath();
+  for(const [i,j] of tiles){const a=P(i,j),b=P(i+1,j),c=P(i,j+1);ctx.moveTo(c[0],c[1]);ctx.lineTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}
+  ctx.stroke();
+  ctx.lineCap='round';
+  for(const [i,j] of tiles){
+    const lane=premLane(i,j),raised=premRaised(i,j);
+    const E=[[i+1,j,P(i+1,j),P(i+1,j+1)],[i,j+1,P(i,j+1),P(i+1,j+1)],[i-1,j,P(i,j),P(i,j+1)],[i,j-1,P(i,j),P(i+1,j)]];
+    for(const [ni,nj,a,b] of E){
+      const nRaised=premRaised(ni,nj),nLane=premLane(ni,nj),nCover=premCover(ni,nj);
+      if(raised&&!nRaised){ctx.strokeStyle='rgba(255,244,220,.5)';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+      else if(open&&lane&&nCover&&!nLane){ctx.strokeStyle='#b7a078';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(a[0],a[1]+1);ctx.lineTo(b[0],b[1]+1);ctx.stroke();ctx.strokeStyle='#f3ead6';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+    }
+  }
+  ctx.lineCap='butt';
+  if(open){
+    ctx.fillStyle='rgba(245,211,106,.82)';
+    for(let u=Math.ceil(R.u0)+1;u<R.u1;u+=2){const [i,j]=uvIJ(u,R.va),a=P(i,j);if(a[0]<x0-16||a[0]>x1+16||a[1]<y0-16||a[1]>y1+16) continue;ctx.fillRect(a[0]-1.6,a[1],3.2,10);}
+    ctx.strokeStyle='rgba(216,169,48,.9)';ctx.lineWidth=1.35;
+    for(const bd of PREM_BLD){const L=LOTS[bd.id],e=(L.bs0||2.45)*.5+.08;
+      const pts=[P(L.ci-e,L.cj-e),P(L.ci+e,L.cj-e),P(L.ci+e,L.cj+e),P(L.ci-e,L.cj+e)];
+      const bb=[pts[3][0],pts[0][1],pts[1][0],pts[2][1]]; if(bb[2]<x0-8||bb[0]>x1+8||bb[3]<y0-8||bb[1]>y1+8) continue;
+      pth(ctx,pts);ctx.stroke();}
+  }
   // dock apron, spur and access road to the highway
   uvRect(ctx,R.u1,-21.8,R.u1+7.2,-12.6,open?'#5c5f66':'#b5a891');
   {const a=PDOCK.ci-1,b=PDOCK.ci+4.2;fillP(ctx,[P(a,PDOCK.cj-2),P(b,PDOCK.cj-2),P(b,PROAD_J),P(a,PROAD_J)],'#5c5f66');}
