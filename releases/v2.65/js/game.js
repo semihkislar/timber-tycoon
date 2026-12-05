@@ -10302,6 +10302,14 @@ const PREM_LOOK={
   framer:{wall:'#f0dcc0',roof:'#c04a2c',mat:'plank',rk:'tile',label:'HOMES',h:28,rise:20,wins:[.16,.46,.74],beam:1},
   decorstudio:{wall:'#ead6b6',roof:'#3c6844',mat:'plank',rk:'tile',label:'DECOR',h:26,rise:13,wins:[.15,.46,.74],awn:1}
 };
+// shared with the Research Lab (js/scene10.js): a glass wall on an isometric face
+function glassFace(ctx,face,K,a0,a1,z0,z1,interior){
+  fillP(ctx,fq(face,K,a0,a1,z0,z1),'#1d2a33');
+  const D=scene.dn, lit=D&&D.night>.35; const g=lit?'#ffe2a0':(interior||'#7fb8d0'); fillP(ctx,fq(face,K,a0+.02,a1-.02,z0+1,z1-1),g);
+  if(D&&D.lights>.03) scene.lq.push(fq(face,K,a0+.02,a1-.02,z0+1,z1-1));
+  const w=a1-a0; fillP(ctx,[...fq(face,K,a0+w*.12,a0+w*.3,z0+1,z1-1)].map((p,k)=>k===2||k===3?[p[0]+4,p[1]]:p),'rgba(255,255,255,.22)');
+  fillP(ctx,fq(face,K,a0+w*.36,a0+w*.42,z0+1,z1-1),'rgba(255,255,255,.14)');
+}
 function premBuilding(kind){
   const LK=PREM_LOOK[kind];
   return function(ctx,L,B,run,t){
