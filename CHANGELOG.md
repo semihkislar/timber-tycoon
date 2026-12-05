@@ -5,6 +5,18 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.65] — 2026-12-05
+
+**The Premium row is finished.** The ground is paved with the same isometric tiles as the rest of the yard, and each workshop has its own roof, walls and door. A save from v2.64.2 loads. Nothing in the prices or the recipes changed. The first minutes of a run match v2.64.2.
+
+### Added
+- **Isometric paving** for the Premium row (`drawPremGround` in `js/scene7.js`). Diamonds cover the fenced band, a lighter aisle runs in front of the near workshops, and a lane in each gap reaches the workshop behind. The dock apron is the same kind of paving. Low graphics and a late-game phone still skip the lamp glow.
+- **A cached facade for every Premium workshop.** Gift boxes, parquet, stationery, cabinets, the showroom, timber-frame houses and the decor studio each have their own wall, roof and door, drawn through the same sprite cache as Phases I and II. A locked or unbuilt lot looks like the other locked lots. The reserve dock is cached the same way.
+- `test/v265.py`, run by the pull-request check. Release shots in `screenshots/history/v2.65/`.
+
+### Unchanged
+Recipes, building costs, the Premium Area price, orders, and the layout of the two columns. A save from v2.64.2, v2.63 or v2.24 still loads. Logs stay raw material and are never sold.
+
 ## [2.64.2] — 2026-12-01
 
 **Stock areas matter again, and prices sit still.**
