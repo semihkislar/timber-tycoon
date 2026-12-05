@@ -10353,7 +10353,11 @@ function premBuilding(kind){
       const tx=B.i1-.55,ty=B.j0+.55,c=P(tx,ty,top);box(ctx,tx-.22,ty-.2,tx+.22,ty+.2,top,top+3.6,'#e8dcc0',{hl:false});
       ell(ctx,c[0],c[1]-12,6.2,5.4,'#2f6a32');ell(ctx,c[0]-2,c[1]-15,3.1,2.5,'#5aaa48');peak=top+16;}
     tierExtras(ctx,L,B,ms,h,top,wall,roof,LK.mat,roof);
-    return peak+8;
+    // Same tap-target height as the v2.64 boxes, plus a small per-workshop bump.
+    // The sprite box keeps 80px of headroom, so the taller roofs still draw.
+    // Drones read this height when they hover, so it stays next to the old number.
+    const bump={atelier:2,parquet:0,stationer:4,cabinetry:1,showroom:2,framer:5,decorstudio:1}[kind]||0;
+    return (kind==='showroom'?34:24)+ms*2.6+12+bump;
   };
 }
 for(const k of ['atelier','parquet','stationer','cabinetry','showroom','framer','decorstudio']) BDRAW[k]=premBuilding(k);
