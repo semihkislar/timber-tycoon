@@ -29,3 +29,5 @@ jobs:
         run: python3 test/v263.py
       - name: Room to play
         run: python3 test/v264.py
+      - name: Premium row art
+        run: python3 test/v265.py

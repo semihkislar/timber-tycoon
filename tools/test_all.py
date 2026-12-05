@@ -12,7 +12,7 @@ ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # races the live loop (v2.49, test/_pace.py). v249 is not load-sensitive. v234's late-game
 # chain-completion sim has flaked under a 2-worker pool and passes alone, so it runs here.
 # v263 matches v259: a frame-cost check and a balance table.
-SERIAL={'v20.py','v28.py','v224.py','v226.py','v231.py','v234.py','v25.py','v2151.py','v2201.py','v232.py','v238.py','v239.py','v240.py','v245.py','v255.py','v256.py','v258.py','v259.py','v263.py'}
+SERIAL={'v20.py','v28.py','v224.py','v226.py','v231.py','v234.py','v25.py','v2151.py','v2201.py','v232.py','v238.py','v239.py','v240.py','v245.py','v255.py','v256.py','v258.py','v259.py','v263.py','v265.py'}
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--workers',type=int,default=int(os.environ.get('TT_TEST_WORKERS','4')))
