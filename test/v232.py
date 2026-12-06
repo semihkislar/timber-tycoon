@@ -21,8 +21,17 @@ WORLD='''(()=>{for(const b of BUILDINGS){S.buildings[b.id].lvl=0;S.buildings[b.i
  S.coins=1e15;S.logi.fk=6;S.logi.belt={sawmill:1,chipper:0,peeler:0,beamsaw:0};S.logi.drone=0;M=computeMods();for(let k=0;k<30;k++){S.res.logs=1e9;tick(1,false);}
  scene._fsig='';scene._tsig='';scene._pfsig='';return true;})()'''
 CAM="(([i,j,z])=>{const c=scene.cam;const p=P(i,j,0);c.fly=null;c.x=c.tx=p[0];c.y=c.ty=p[1];c.z=c.tz=c.fitZ*z;})"
-# steady state: average fed fraction per building and coins earned, at a given drone level
-STEADY='''(L=>{S.logi.drone=L;S.wx.clock=200;S.wx.w='clear';S.wx.ends=0;S.wx.next=1e15;M=computeMods();for(const k in S.res) if(k!=='logs') S.res[k]=0;const f={};let n=0,e0=S.totalEarned;
+# steady state: average fed fraction per building and coins earned, at a given drone level.
+# Reseed and clear the sinks that size themselves on the smoothed rates. Otherwise the scene's
+# random calls (more of them when the worker pool is busy) change the orders in the window, and
+# the Lv 5 earnings ratio wanders from about 0.8 to 1.3.
+STEADY='''(L=>{let s=32;Math.random=()=>{s=(s*1103515245+12345)%2147483648;return s/2147483648;};
+  S.time=500;S.logi.drone=L;S.wx.clock=200;S.wx.w='clear';S.wx.ends=0;S.wx.next=1e15;
+  S.orders.offers=[];S.orders.acts=[];S.orders.chain=null;S.orders.next=1e15;S.orders.chNext=1e15;
+  if(S.daily){S.daily.offers=[];S.daily.active=[];}if(S.mish)S.mish.next=1e15;S.events=[];S.nextEvent=1e15;S.fires={};S.fireCool=1e15;
+  if(S.power)S.power.eff=0;if(S.vil&&S.vil.req)S.vil.req.length=0;
+  for(const r of RES){const R=rates[r.id];if(R){R.p=R.c=R.s=R.d=0;}}
+  M=computeMods();for(const k in S.res) if(k!=='logs') S.res[k]=0;for(const k in S.autosell) S.autosell[k]=true;const f={};let n=0;
   let v=0;for(let k=0;k<240;k++){S.res.logs=Math.max(S.res.logs,1e6);tick(.5,false);if(k>=120){n++;for(const b of BUILDINGS) if(S.buildings[b.id].lvl) f[b.id]=(f[b.id]||0)+bstat[b.id].f;
     for(const r of RES){const R=rates[r.id];if(R&&R.s>0) v+=R.s*r.price*.5;}}}   // sales at list prices (market drift and trade demand left out)
   for(const id in f) f[id]/=n;return {f,earned:v};})'''

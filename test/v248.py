@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 import sys,os,json,re
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from _server import URL,BASE,ROOT,ver
+from _pace import until
 from shots import shot_path
 FAILS=[]
 def ok(c,msg):
@@ -54,14 +55,30 @@ def snap(pg,name):
 def arm(pg):
     E(pg,HOLD); E(pg,'closeSheet&&closeSheet();window.__arm=true;window.__bn.n=0;window.__bn.skip=0;__forceWaits();')
 def touch_at(pg,x,y):
+    # A start/end pair in the same turn is dropped, and a point a couple of pixels under a HUD chip
+    # is pulled onto that chip (the gesture becomes a pan). Hold the touch briefly, on open canvas.
     cdp=pg.context.new_cdp_session(pg)
-    cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
-    cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    try:
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':float(x),'y':float(y)}]})
+        pg.wait_for_timeout(30)
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+    finally:
+        try: cdp.detach()
+        except Exception: pass
 def dbl(pg):
-    spots=E(pg,'''(()=>{const [tb,bb]=barH(),o=[];for(let y=tb+8;y<innerHeight-bb-8;y+=20)for(let x=10;x<innerWidth-10;x+=20){const h=hitTest(x,y);if(h&&h.type==="none"){o.push([Math.round(x),Math.round(y)]);if(o.length>=6)return o;}}return o;})()''')
+    # World hit-testing does not see the forest chip. The first "empty" pixels on a phone sit on that
+    # chip or in the strip under it, so a double-tap there never zooms. Pick canvas that is clear of every control.
+    spots=E(pg,'''(()=>{const [tb,bb]=barH(),o=[];
+      const ui=[...document.querySelectorAll('button,a,.fchip,#fabs,#orderCard,#jumpbar,#bottombar,#topbar,#sheet')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0;});
+      const clear=(x,y)=>!ui.some(el=>{const r=el.getBoundingClientRect();return x>=r.left-28&&x<=r.right+28&&y>=r.top-28&&y<=r.bottom+28;});
+      for(let y=tb+36;y<innerHeight-bb-36;y+=16)for(let x=24;x<innerWidth-24;x+=16){
+        const el=document.elementFromPoint(x,y); if(!el||el.id!=='scene') continue;
+        const h=hitTest(x,y); if(!h||h.type!=='none'||!clear(x,y)) continue;
+        o.push([x,y]); if(o.length>=8) return o;}
+      return o;})()''')
     before=E(pg,'GI.dbl')
-    for s in (spots or [[E(pg,'innerWidth')/2,E(pg,'innerHeight')/2]]):
-        touch_at(pg,s[0],s[1]); pg.wait_for_timeout(70); touch_at(pg,s[0],s[1]); pg.wait_for_timeout(200)
+    for s in (spots or []):
+        touch_at(pg,s[0],s[1]); pg.wait_for_timeout(80); touch_at(pg,s[0],s[1]); pg.wait_for_timeout(120)
         if E(pg,'GI.dbl')>before: return True
     return False
 def expect(r,calm,where):
@@ -138,8 +155,9 @@ with sync_playwright() as p:
         expect(same['r'],True,dev)
         # explicit double-tap on empty ground zooms in and brings mild / spare badges back
         E(pg,'closeSheet&&closeSheet()'); pg.wait_for_timeout(200)
-        ok(dbl(pg),f'{dev}: double-tap on empty ground')
-        pg.wait_for_timeout(900)
+        zoomed=dbl(pg)
+        ok(zoomed,f'{dev}: double-tap on empty ground')
+        if zoomed: until(pg,'()=>!scene.cam.fly && scene.cam.z/scene.cam.fitZ>1.35')
         z=E(pg,'scene.cam.z/scene.cam.fitZ'); rz=E(pg,'__badges()')
         ok(z>1.35 and rz['dc'] is False and all(rz['shown'].get(i) for i in HIDE),
            f'{dev}: zoom ×{z:.2f} brings mild and spare badges back')

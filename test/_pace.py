@@ -22,13 +22,16 @@ STOP=("(()=>{if(window.__ttStop)return;window.__ttStop=1;const si=window.setInte
 HUD_LINE=r'''(()=>{
   if(typeof renderOrderCard==='function') renderOrderCard();
   const c=document.getElementById('orderCard'); if(!c) return null;
+  // The offer card's entrance animation scales the whole card for 0.55s. getBoundingClientRect follows that
+  // scale, so the 16px row measures over 20px until the animation ends. Drop it and read the layout box.
+  c.classList.remove('pop'); void c.offsetWidth;
   const l=c.querySelector('.oc-l'); if(!l) return {missing:true,cls:c.className,txt:c.innerText};
   const g=document.getElementById('ocGot'), tm=document.getElementById('ocTm'), ch=c.querySelector('.oc-ch');
   const gb=g.getBoundingClientRect(), tb=tm.getBoundingClientRect(), lb=l.getBoundingClientRect(), cb=c.getBoundingClientRect();
   const hb=ch?ch.getBoundingClientRect():null;
   const fabs=document.getElementById('fabs');
   const fb=fabs&&fabs.getBoundingClientRect().width>0?fabs.getBoundingClientRect():null;
-  return {h:+lb.height.toFixed(2), one:Math.abs(gb.top-tb.top)<1, gap:+(tb.left-gb.right).toFixed(2),
+  return {h:l.offsetHeight, one:Math.abs(gb.top-tb.top)<1, gap:+(tb.left-gb.right).toFixed(2),
     badge:hb?+(hb.left-tb.right).toFixed(2):null, fit:cb.left>=-0.5&&cb.right<=innerWidth+0.5,
     fab:fb?+(fb.left-cb.right).toFixed(2):null,
     gotClip:g.scrollWidth>g.clientWidth+1, tmClip:tm.scrollWidth>tm.clientWidth+1,

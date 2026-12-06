@@ -4,6 +4,8 @@
 # loyalty step (×1 / ×1.1 / ×1.2). Generation + unlock flow, failure, reward math, forest-value scaling after Replant
 # (multi-Replant sims, no tiny numbers), the board card with progress, old saves, flat frame cost, desktop + iPhone/Pixel touch.
 # The live loop is frozen (test/_pace.py) so the HUD order line is measured on a settled card, not between frames.
+# HUD_LINE also drops the card's entrance scale and reads the row's layout height: the scaled box is over 20px
+# for part of that animation while the row itself stays 16px.
 from playwright.sync_api import sync_playwright
 import sys,os,re,json
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))

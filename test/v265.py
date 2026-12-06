@@ -4,7 +4,7 @@
 # late-game phone fit skip the lamp glow. Frame cost stays within 20% + 1 ms of v2.64.2.
 # Older saves load. The opening script matches v2.64.2. Desktop click and phone touch open a workshop.
 from playwright.sync_api import sync_playwright
-import os, sys, json
+import os, sys, json, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _server import URL, BASE, ROOT, ver
 from _pace import ready, paint, touch_at
@@ -70,9 +70,9 @@ with sync_playwright() as p:
         pg.on('response', lambda r: missing.append(r.url) if r.status>=400 and 'favicon' not in r.url else None)
         pg.goto(url); ready(pg); return pg
     sw=open(os.path.join(ROOT,'sw.js'),encoding='utf-8').read()
-    ok("timber-tycoon-v2.65" in sw, 'service worker cache is timber-tycoon-v2.65')
+    ok(ver(re.search(r"timber-tycoon-v([\d.]+)", sw).group(1))>=(2,65), 'service worker cache is 2.65 or newer')
     pg=page(); E(pg, QUIET)
-    ok(E(pg,'TT.VERSION')=='2.65', f"VERSION is 2.65 ({E(pg,'TT.VERSION')})")
+    ok(ver(E(pg,'TT.VERSION'))>=(2,65), f"VERSION is 2.65 or newer ({E(pg,'TT.VERSION')})")
     # recipes and the Premium price are the v2.64 numbers
     r=E(pg, r'''()=>({cost:BMAP.atelier.cost,inp:BMAP.atelier.inp,out:BMAP.atelier.out,prem:premCost(),n:PREM_BLD.length,logs:canSell("logs")})''')
     ok(r['cost']==1.5e6 and r['inp']=={'pellets':5,'paper':2} and r['out']=={'giftbox':1} and r['prem']==2e6 and r['n']==7 and r['logs'] is False, f"recipes and the Premium price are unchanged ({r})")
@@ -133,7 +133,8 @@ with sync_playwright() as p:
     pg=page(url=OLD); e_old=E(pg, EARLY); pg.close()
     ok(e_new[5] is False and e_old[5] is False and e_new[1:]==e_old[1:] and near(e_new[0], e_old[0], 1e-6), f"opening script matches v2.64.2 ({e_new[0]:.4f} vs {e_old[0]:.4f})")
     # saves
-    for ver_s, extra in (('2.64.2', {'premium':{'lvl':1},'buildings':{'sawmill':{'lvl':7,'on':True},'atelier':{'lvl':2,'on':True}}}),
+    for ver_s, extra in (('2.65', {'premium':{'lvl':1},'buildings':{'sawmill':{'lvl':7,'on':True},'atelier':{'lvl':2,'on':True}}}),
+                         ('2.64.2', {'premium':{'lvl':1},'buildings':{'sawmill':{'lvl':7,'on':True},'atelier':{'lvl':2,'on':True}}}),
                          ('2.24', {'buildings':{'sawmill':{'lvl':3,'on':True}}}),
                          ('2.63', {'buildings':{'sawmill':{'lvl':5,'on':True}}})):
         body={'version':ver_s,'coins':42000,'res':{'logs':12,'planks':3}}
@@ -144,9 +145,9 @@ with sync_playwright() as p:
         pg=page(init='localStorage.setItem("timberTycoon_save_v1",'+raw+');')
         r=E(pg, r'''()=>{let s=0;for(let k=0;k<3;k++){S.forest.m=1e6;tick(1,false);s+=S.coins;}
           return {v:S.version,saw:S.buildings.sawmill.lvl,at:S.buildings.atelier?S.buildings.atelier.lvl:0,prem:S.premium.lvl,logs:canSell("logs"),ok:isFinite(S.coins)&&s>0};}''')
-        keep=r['saw']==(7 if ver_s=='2.64.2' else 5 if ver_s=='2.63' else 3)
-        at=r['at']==2 if ver_s=='2.64.2' else r['at']==0
-        ok(r['ok'] and ver(r['v'])>=(2,65) and keep and at and r['logs'] is False and (ver_s!='2.64.2' or r['prem']==1), f"{ver_s} save loads ({r})")
+        keep=r['saw']==(7 if ver_s in ('2.65','2.64.2') else 5 if ver_s=='2.63' else 3)
+        at=r['at']==2 if ver_s in ('2.65','2.64.2') else r['at']==0
+        ok(r['ok'] and ver(r['v'])>=(2,65) and keep and at and r['logs'] is False and (ver_s not in ('2.65','2.64.2') or r['prem']==1), f"{ver_s} save loads ({r})")
         pg.close()
     # desktop click opens a workshop
     pg=page(); E(pg, QUIET); E(pg, LATE)
