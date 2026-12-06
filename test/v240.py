@@ -250,10 +250,10 @@ with sync_playwright() as p:
         E(pg,"(()=>{S.buildings.chipper.lvl=30;S.buildings.chipper.on=true;S.power.lvl=3;S.power.on=true;S.power.logs='surplus';M=computeMods();S.forest.m=1e9;S.forest.eff=1;S.res.logs=logCap();ovfTap=0;chopOvf=false;scene.floats.length=0;})()")
         xy=E(pg,FOREST)
         ok(bool(xy),f'{tag}: a forest cell is on screen')
-        # handleTap, the same function a pointerup calls. A later synthesized touch on the iPhone 13
-        # profile is dropped after the lot tap above; the yard is already full and the clock is held.
-        if xy: E(pg,"(xy)=>TT.sceneTapAt(xy[0],xy[1])",xy)
-        r=E(pg,"(()=>{const fl=scene.floats.filter(x=>x.text&&String(x.text).indexOf('\u21aa')>=0);return {ovf:!!chopOvf,text:fl.length?String(fl[fl.length-1].text):'',room:Math.max(0,logCap()-S.res.logs)};})()")
+        # handleTap, the same function a pointerup calls. The "+ ↪" float only lasts a second of scene
+        # time, and the scene keeps running while Date.now is frozen, so a later evaluate on a busy
+        # worker can read an empty float list. Tap and read in the same turn. The yard is already full.
+        r=E(pg,"""(xy)=>{if(xy)TT.sceneTapAt(xy[0],xy[1]);const fl=scene.floats.filter(x=>x.text&&String(x.text).indexOf('\u21aa')>=0);return {ovf:!!chopOvf,text:fl.length?String(fl[fl.length-1].text):'',room:Math.max(0,logCap()-S.res.logs)};}""", xy)
         ok(r['ovf'] and '\u21aa' in r['text'] and r['room']<1,f'{tag}: a tap on the forest with a full yard still chops, and goes on as overflow ({r})')
         # perf: overflow adds no per-frame cost worth measuring
         r=E(pg,"(()=>{for(let k=0;k<20;k++){S.forest.m=1e9;tick(.5,false);}const t0=performance.now();for(let k=0;k<2000;k++){ovfState();ovfHud();ovfFlowLine();ovfFrame(.016);}return (performance.now()-t0)/2000;})()")

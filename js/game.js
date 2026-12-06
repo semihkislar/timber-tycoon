@@ -1,7 +1,7 @@
 /* Timber Tycoon bundle. Built by tools/build_js.py — edit js/*.js, then rebuild. */
 'use strict';
 window.__splashShown=!!document.getElementById('boot');
-const VERSION='2.65';
+const VERSION='2.65.1';
 const SAVE_KEY='timberTycoon_save_v1';
 const OFFLINE_CAP=8*3600;
 const BUFFER_SEC=2;
@@ -13080,7 +13080,7 @@ function cdGroundZ(i,j){if(Math.abs(i-CD_PAD[0])<=CD_PADH&&Math.abs(j-CD_PAD[1])
 function cdTarget(id,k){const L=LOTS[id];const a=(k*2.399)%TAU;return [L.ci+Math.cos(a)*.35,L.cj+Math.sin(a)*.35];}
 function cdCargo(id){const b=BMAP[id];if(!b) return null;for(const k in b.out) return k;return null;}
 function cdFreeSlot(d){const used={};for(const o of scene.cdr||[]) if(o!==d&&o.slot!==undefined&&(o.ph==='pad'||o.home||o.out&&o.ph==='up')) used[o.slot]=1;   // on the pad, coming home, or still climbing off it
-  for(let s=0;s<4;s++){const q=(d.k+s)&3;if(!used[q]) return q;}return d.k&3;}
+  for(let s=0;s<4;s++){const q=(d.k+s)&3;if(!used[q]) return q;}return -1;}   // every spot is taken: the caller waits, it does not land on another drone
 function cdSync(){const want=cdCount(),served=cdServed();scene.cdr=scene.cdr||[];const D=scene.cdr;
   const n=served.length?want:Math.min(want,4);
   // the first two wait on the pad; the rest start out hovering over their workshops and leave one after another, so a big
@@ -13107,7 +13107,8 @@ function cdTick(dt){if(!S.logi) return;cdSync();const D=scene.cdr;if(!D.length) 
     else if(d.ph==='down'){d.z=d.za+(d.zb-d.za)*cdEase(d.t/CD_CLIMB);
       if(d.t>=CD_CLIMB){d.t=0;if(d.home){d.ph='pad';d.home=false;}else d.ph='hover';}}
     else if(d.ph==='hover'){if(d.t>CD_HOVER*.5&&!d.cargo) d.cargo=cdCargo(d.route);
-      if(d.t>=CD_HOVER){d.slot=cdFreeSlot(d);d.home=true;d.out=false;d.A=[d.i,d.j];d.B=cdSpot(d.slot);d.za=d.z;d.zb=CD_CRUISE+(d.k%3)*6;d.ph='up';d.t=0;}}
+      if(d.t>=CD_HOVER){const slot=cdFreeSlot(d);if(slot<0) d.t=CD_HOVER;   // all four spots are reserved: keep the crate and try again next frame, instead of landing on a drone that is already there
+        else{d.slot=slot;d.home=true;d.out=false;d.A=[d.i,d.j];d.B=cdSpot(d.slot);d.za=d.z;d.zb=CD_CRUISE+(d.k%3)*6;d.ph='up';d.t=0;}}}
   }}
 /* the pad: a steel deck on four legs over the roof ridge, hazard edge, landing ring; cached */
 function cdPadRaw(g){const c=CD_PAD,h=CD_PADH,z=CD_PADZ,i0=c[0]-h,i1=c[0]+h,j0=c[1]-h,j1=c[1]+h;

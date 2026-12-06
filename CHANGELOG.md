@@ -5,6 +5,21 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.65.1] — 2026-12-06
+
+**Test stability.** Five checks that had been failing since v2.64.2 now pass on their own and in the worker pool. Prices, recipes and the opening of a run are unchanged. A save from v2.65 still loads. Logs stay raw material and are never sold.
+
+### Fixed
+- **Two cargo drones could land on the same pad spot.** When all four spots were already reserved, a drone that was ready to come home was sent to its own number anyway, and it set down on the drone already there. It now waits above the workshop until a spot is free. (`js/drones.js`)
+- **The drone earnings check swung with the clock.** The scene uses random numbers for particles, so a busy machine left the order board in a different state and the 60 s sales sample came out anywhere from about ×0.8 to ×1.3. The sample now starts from a fixed seed and an empty order board. Drones still only add output. (`test/v232.py`)
+- **The iPhone double-tap check was tapping the forest chip.** It searched for empty ground by the world hit test only. On a phone the first hits are the forest chip and the strip just under it, and a touch there never zooms. The check now taps open canvas, clear of the chip, and waits until the zoom has finished. Double-tap on empty ground still zooms. (`test/v248.py`)
+- **Supply Flow failed when the worker pool was busy.** The legend is filled in on the next render, and the canvas comparison slept 400 ms for a frame that sometimes never came. The suite now runs the ticks itself, paints, and compares two draws in one turn. The overlay cost is the median of single draws, so one stall does not count. (`test/v216.py`)
+- **The Log Yard chop float disappeared between two checks.** The "+ ↪" number only lasts a second of scene time, and the scene keeps moving while the test clock is frozen. On a busy machine the next check arrived after the number had gone. The tap and the read now happen in the same turn. (`test/v240.py`)
+- **The order-line height was the scaled card, not the row.** The offer card's entrance animation grows the whole card for half a second, and the measured box reached about 20.6 px, over the 20 px limit, while the row itself stayed 16 px. The check cancels that animation and reads the layout height. (`test/_pace.py`)
+
+### Unchanged
+Recipes, building costs, order rewards, and the first minutes of a run. A save from v2.65, v2.64.2, v2.63 or v2.24 still loads. Logs stay raw material and are never sold.
+
 ## [2.65] — 2026-12-05
 
 **The Premium row is finished.** The ground is paved with the same isometric tiles as the rest of the yard, and each workshop has its own roof, walls and door. A save from v2.64.2 loads. Nothing in the prices or the recipes changed. The first minutes of a run match v2.64.2.
