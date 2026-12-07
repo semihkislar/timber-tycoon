@@ -258,10 +258,12 @@ function drawScene(dt){
   // ---- screen-space overlays ----
   ctx.setTransform(dpr,0,0,dpr,0,0);
   drawSky(ctx); drawWeather(ctx,dt);
+  if(typeof lbBegin==='function') lbBegin();
   drawOverlays(ctx); staffOverlays(ctx); techOverlays(ctx); forestOverlays(ctx); powerOverlays(ctx); byOverlays(ctx); if(typeof mishOverlays==='function') mishOverlays(ctx); if(typeof swOverlays==='function') swOverlays(ctx); if(typeof townOverlay==='function') townOverlay(ctx);
+  if(typeof lbFlush==='function') lbFlush(ctx);
   drawGolden(ctx,dt);
 }
-function pill(ctx,x,y,txt,o){if(o&&o.lo&&typeof dcCalm==='function'&&dcCalm()){scene.dcHid++;return [x,y,0,0];}return pillCached(ctx,x,y,txt,o);}   // v2.44: {lo:1} = info-only, hidden at fit zoom on late-game phones
+function pill(ctx,x,y,txt,o){if(o&&o.lo&&typeof dcCalm==='function'&&dcCalm()){scene.dcHid++;return [x,y,0,0];}if(scene.lbOn&&typeof lbPill==='function') return lbPill(ctx,x,y,txt,o);return pillCached(ctx,x,y,txt,o);}   // v2.44: {lo:1} = info-only, hidden at fit zoom on late-game phones. v2.65.2: while the overlays run, pills wait for one layout pass.
 function pillRaw(ctx,x,y,txt,o){
   o=o||{}; const fs=o.fs||11; ctx.font=`800 ${fs}px system-ui,sans-serif`;
   const tw=ctx.measureText(txt).width, ic=o.icon?fs+4:0, w=tw+ic+(o.padX||14), h=fs+(o.padY||9);
@@ -285,39 +287,30 @@ function drawOverlays(ctx){
     const [sx,sy]=w2s(L.top[0],L.top[1]);
     if(sx<-80||sx>scene.w+80||sy<-60||sy>scene.h+120) continue;
     if(!st.lvl){
-      const vis=bVisible(b),cost=bulkCost(b.cost,b.scale,0,1),byLogs=b.id==='sawmill'&&sawByLogs(),can=canFirstBuild(b.id); const bob=can?Math.sin(t*4)*3:0;
+      const vis=bVisible(b),cost=bulkCost(b.cost,b.scale,0,1),byLogs=b.id==='sawmill'&&sawByLogs(),can=canFirstBuild(b.id);
       if(vis){
-        pill(ctx,sx,sy-14+bob,`${b.name}`,{lo:!can,bg:can?'#4fa633':'rgba(43,27,14,.82)',fs:11,stroke:can?'#c9f59e':null});
+        pill(ctx,sx,sy-16,`${b.name}`,{lo:!can,bg:can?'#4fa633':'rgba(43,27,14,.82)',fs:11,stroke:can?'#c9f59e':null,pri:can?80:44});
         if(byLogs){const have=Math.min(S.res.logs,SAW_LOGS),tx=`Build: 🪵 ${Math.floor(have)} / ${SAW_LOGS} logs`;   // v2.20.1: built with logs, with a progress bar
-          pill(ctx,sx,sy+6+bob,tx,{bg:can?'#fff6e0':'rgba(255,246,224,.9)',fg:can?'#3b7f27':'#6a4a28',fs:11,stroke:can?'#4fa633':'#d9b98a'});
-          ctx.font='800 11px system-ui,sans-serif';const w=Math.max(70,ctx.measureText(tx).width+10),bx=sx-w/2,by=sy+17+bob;ctx.fillStyle='rgba(43,27,14,.55)';ctx.fillRect(bx,by,w,4);ctx.fillStyle=can?'#4fa633':'#e0a040';ctx.fillRect(bx,by,w*have/SAW_LOGS,4);}
-        else pill(ctx,sx,sy+6+bob,fmt(cost),{lo:!can,icon:'coin',bg:can?'#fff6e0':'rgba(255,246,224,.85)',fg:can?'#3b7f27':'#8a6a40',fs:11,stroke:can?'#4fa633':'#d9b98a'});
-        if(can){ctx.fillStyle='#4fa633';ctx.beginPath();const ay=sy-34+Math.sin(t*5)*4;ctx.moveTo(sx-7,ay-8);ctx.lineTo(sx+7,ay-8);ctx.lineTo(sx,ay);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();}
-      } else pill(ctx,sx,sy-4,'🔒 Earn '+fmt(b.cost*cs()*.25),{lo:1,fs:10,bg:'rgba(43,27,14,.6)'});
-      {const bt=typeof bpLotPlanned==='function'?bpLotPlanned(b.id):0;if(bt&&showTags) pill(ctx,sx,sy+(vis?(byLogs?32:25):14)+bob,(scene.w<720?`📐 Lv ${fmt(bt)}`:`📐 Plan · Lv ${fmt(bt)}`),{lo:1,fs:10,bg:'rgba(37,92,156,.92)',fg:'#eaf5ff',stroke:'#9fd0ff',padX:12,padY:7});}   // v2.35
+          pill(ctx,sx,sy+12,tx,{bg:can?'#fff6e0':'rgba(255,246,224,.9)',fg:can?'#3b7f27':'#6a4a28',fs:11,stroke:can?'#4fa633':'#d9b98a',pin:1});
+          ctx.font='800 11px system-ui,sans-serif';const w=Math.max(70,ctx.measureText(tx).width+10),bx=sx-w/2,by=sy+23;ctx.fillStyle='rgba(43,27,14,.55)';ctx.fillRect(bx,by,w,4);ctx.fillStyle=can?'#4fa633':'#e0a040';ctx.fillRect(bx,by,w*have/SAW_LOGS,4);}
+        else pill(ctx,sx,sy+12,fmt(cost),{lo:!can,icon:'coin',bg:can?'#fff6e0':'rgba(255,246,224,.85)',fg:can?'#3b7f27':'#8a6a40',fs:11,stroke:can?'#4fa633':'#d9b98a',pri:can?78:44});
+        if(can){ctx.fillStyle='#4fa633';ctx.beginPath();const ay=sy-36+Math.sin(t*5)*4;ctx.moveTo(sx-7,ay-8);ctx.lineTo(sx+7,ay-8);ctx.lineTo(sx,ay);ctx.closePath();ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();}
+      } else pill(ctx,sx,sy-4,'🔒 Earn '+fmt(b.cost*cs()*.25),{lo:1,fs:10,bg:'rgba(43,27,14,.6)',pri:44});
+      {const bt=typeof bpLotPlanned==='function'?bpLotPlanned(b.id):0;if(bt&&showTags) pill(ctx,sx,sy+(vis?(byLogs?36:28):14),(scene.w<720?`📐 Lv ${fmt(bt)}`:`📐 Plan · Lv ${fmt(bt)}`),{lo:1,fs:10,bg:'rgba(37,92,156,.92)',fg:'#eaf5ff',stroke:'#9fd0ff',padX:12,padY:7,pri:46});}   // v2.35
       continue;
     }
-    const bs=bstat[b.id], bfs=isFinite(bs.fs)?bs.fs:bs.f, starved=st.on&&!!bs.lim&&bfs<0.95, ms=msCount(st.lvl);   // v2.15.1: smoothed, small dips stay quiet
-    if(showTags){
-      const hov=scene.hover===b.id||sheetBld===b.id;
-      const bo=typeof beltTagShift==='function'?beltTagShift(L.id):0, fp=L.prem?P(L.ci-.2,L.cj-.2,L.id==='showroom'?62:44):P(L.ci+(L.face==='I'?1.95:.2+bo),L.cj+(L.face==='I'?.2+bo:1.95),0); let [px,py]=w2s(fp[0],fp[1]); if(L.prem) px-=30*Math.max(.8,Math.min(1.4,scene.cam.z)); // v2.2: premium tags float above the roof so they never cover a name board · v2.31: bo = the tag steps aside for a conveyor belt
-      const txt='Lv '+st.lvl+(ms?' '+'★'.repeat(Math.min(ms,6)):'')+(typeof specTag==='function'?specTag(b.id):'')+(typeof wsBlocked==='function'&&wsBlocked(b.id)?' 🔒':'')+(typeof wsSetTag==='function'?wsSetTag(b.id):'');   // v2.36 set badge   // v2.22: capped at a workstation gate   // v2.17: line icon
-      pill(ctx,px,py+2,txt,{lo:!hov,fs:hov?12:10.5,bg:hov?'#fff6e0':'rgba(43,27,14,.78)',fg:hov?'#7a4a10':(ms?'#ffe27a':'#fff6e0'),stroke:hov?'#e8a020':null,padX:12,padY:7});
-    }
-    {const rt=typeof specRetool==='function'?specRetool(b.id):0;if(rt>0&&!S.fires[b.id]) pill(ctx,sx,sy-30,'🔧 Retooling '+Math.ceil(rt)+'s',{fs:10.5,bg:'#5b6067',fg:'#fff',stroke:'#c9d0d8',padX:12,padY:7});}   // v2.17
-    if(S.fires[b.id]){} // v2.4: the fire pill replaces status badges
-    else if(bs.full&&st.on){const by=sy-10+Math.sin(t*4)*2.5;pill(ctx,sx,by,'⛔ FULL',{bg:'#c4463d',fg:'#fff',fs:11.5,stroke:'#ffd2cc',padX:12,padY:7});}
-    else if(starved){if(L.prem){const zz=Math.max(.8,Math.min(1.4,scene.cam.z));advBadge(ctx,b.id,sx+40*zz,sy+10*zz,t);}else advBadge(ctx,b.id,sx,sy,t);   // v2.29: "waiting on X" (icon badge on phones, a short pill on desktop)
-    } else if(!st.on){ctx.fillStyle='rgba(255,255,255,.95)';ctx.strokeStyle='rgba(40,40,70,.7)';ctx.lineWidth=3;ctx.textAlign='center';ctx.textBaseline='middle';
+    const bs=bstat[b.id];   // v2.15.1: smoothed, small dips stay quiet
+    const kind=typeof bldLabels==='function'?bldLabels(ctx,b,L,st,showTags):'';
+    if(kind==='zzz'){ctx.fillStyle='rgba(255,255,255,.95)';ctx.strokeStyle='rgba(40,40,70,.7)';ctx.lineWidth=3;ctx.textAlign='center';ctx.textBaseline='middle';
       for(let k=0;k<3;k++){const ph=(t*.6+k/3)%1;ctx.globalAlpha=Math.sin(ph*Math.PI);ctx.font=`900 ${11+ph*8}px system-ui`;ctx.strokeText('z',sx+ph*16-4,sy-ph*26);ctx.fillText('z',sx+ph*16-4,sy-ph*26);}ctx.globalAlpha=1;}
     if(scene.msFlash&&scene.msFlash.id===b.id){const k=scene.msFlash.t/1.6, y2=sy-20-(1-k)*30;ctx.save();ctx.globalAlpha=Math.min(1,k*2);ctx.translate(sx,y2);ctx.rotate((1-k)*6);
       ctx.fillStyle='#f5c84c';ctx.strokeStyle='#a86a00';ctx.lineWidth=2;ctx.beginPath();for(let q=0;q<10;q++){const r=q%2?8:18,a=q/10*TAU-Math.PI/2;ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);}ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-      ctx.globalAlpha=Math.min(1,k*2);pill(ctx,sx,y2+28,'×2 speed!',{bg:'#f5c84c',fg:'#5a3a00',fs:12});ctx.globalAlpha=1;}
+      ctx.globalAlpha=Math.min(1,k*2);pill(ctx,sx,y2+28,'×2 speed!',{bg:'#f5c84c',fg:'#5a3a00',fs:12,pri:96,pin:1});ctx.globalAlpha=1;}
   }
   // yard + dock labels
   if(showTags){
     for(const [L,txt,id] of [[YARD,'Log Yard','yard'],[DOCK,'Shipping','dock']]){if(!L.top) continue;const [sx,sy]=w2s(L.top[0],L.top[1]);const hov=scene.hover===id;
-      pill(ctx,sx,sy,(id==='yard'?'🪵 ':'🚚 ')+txt+(id==='yard'&&typeof ovfState==='function'?({ovf:' ↪ overflow',part:' ↪ overflow',idle:' · full'}[ovfState()]||''):''),{lo:!hov,fs:hov?12:10.5,bg:hov?'#fff6e0':'rgba(43,27,14,.7)',fg:hov?'#7a4a10':'#fff6e0',padX:12,padY:7});}
+      pill(ctx,sx,sy,(id==='yard'?'🪵 ':'🚚 ')+txt+(id==='yard'&&typeof ovfState==='function'?({ovf:' ↪ overflow',part:' ↪ overflow',idle:' · full'}[ovfState()]||''):''),{lo:!hov,fs:hov?12:10.5,bg:hov?'#fff6e0':'rgba(43,27,14,.7)',fg:hov?'#7a4a10':'#fff6e0',padX:12,padY:7,pri:58,near:6});}
   }
   premOverlays(ctx,showTags); shipOverlay(ctx,showTags); flowOverlay(ctx); advOverlay(ctx);   // v2.16 supply flow view · v2.29 advisor jump ping
   // floating numbers

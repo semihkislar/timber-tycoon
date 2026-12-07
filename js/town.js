@@ -653,6 +653,7 @@ function townPill(ctx,x,y,txt,o){
   }
   x=Math.max(wGuess/2+2, Math.min(scene.w-wGuess/2-2, x));
   y=Math.max(16, Math.min(scene.h-10, y));
+  o.pin=1; o.pri=o.pri||90;
   const r=pill(ctx,x,y,txt,o);
   if(r&&r[2]>0){
     const rec={x:r[0],y:r[1],w:r[2],h:r[3],t:txt};

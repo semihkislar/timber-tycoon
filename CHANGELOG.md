@@ -5,6 +5,17 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.65.2] — 2026-12-07
+
+**Scene labels.** On a full factory the level tag and the production chip of one building no longer cover each other, a Phase 1 chip no longer sits on the next roof, and the notes by the Research Lab no longer pile up. Prices, recipes and the opening of a run are unchanged. A save from v2.65.1 still loads. Logs stay raw material and are never sold.
+
+### Fixed
+- **A building's level and its status sat on the same spot.** Each built building now keeps the level tag above and the status chip below, shifted off the lane, so both stay readable. Phones at the fit zoom still hide info-only tags. (`js/labels.js`, `bldSlots` / `bldLabels`)
+- **The lot tags by the Research Lab stacked.** Unbuilt campus tags start in one column, and every screen-space pill is placed by priority. A higher label keeps its anchor. A lower info-only label steps aside, or hides when it still cannot find a gap. Alerts, level tags and status chips stay. The layout is cached, so a settled view does not lay it out again. (`js/labels.js`)
+
+### Unchanged
+Recipes, building costs, order rewards, and the first minutes of a run. A save from v2.65.1, v2.64.2, v2.63 or v2.24 still loads. Logs stay raw material and are never sold. Photo mode stays dropped.
+
 ## [2.65.1] — 2026-12-06
 
 **Test stability.** Five checks that had been failing since v2.64.2 now pass on their own and in the worker pool. Prices, recipes and the opening of a run are unchanged. A save from v2.65 still loads. Logs stay raw material and are never sold.

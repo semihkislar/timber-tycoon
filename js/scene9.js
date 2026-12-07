@@ -195,11 +195,9 @@ function officeOverlay(ctx){
   const [sx,sy]=w2s(OFFICE.top[0],OFFICE.top[1]);
   if(sx<-80||sx>scene.w+80||sy<-40||sy>scene.h+40) return;
   const n=dailyAwaiting()?S.daily.offers.length:0, act=dailyActiveN();
-  const bob=n?Math.sin(scene.t*3.5)*2.5:0;
   if((n||act)&&typeof dcCalm==='function'&&dcCalm()){scene.dcHid++;return;}   // v2.44: the HUD 📅 chip carries them
-  if(n){const r=pill(ctx,sx,sy-8+bob,`📅 ${n} daily contract${n>1?'s':''}`,{bg:'#3e86c8',fg:'#fff',fs:11,stroke:'#cfe6ff',padX:11,padY:7});
-    const k=(scene.t*1.3)%1;ctx.strokeStyle=`rgba(62,134,200,${1-k})`;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(sx,sy-8+bob,r[2]/2+k*16,0,TAU);ctx.stroke();}
-  else if(act) pill(ctx,sx,sy-6,`📅 ${act} active`,{bg:'#fff6e0',fg:'#4a2e06',fs:10,stroke:'#e8b13a'});
+  if(n) pill(ctx,sx,sy-8,`📅 ${n} daily contract${n>1?'s':''}`,{bg:'#3e86c8',fg:'#fff',fs:11,stroke:'#cfe6ff',padX:11,padY:7,pri:66,near:6,pulse:'rgba(62,134,200,1)'});
+  else if(act) pill(ctx,sx,sy-6,`📅 ${act} active`,{bg:'#fff6e0',fg:'#4a2e06',fs:10,stroke:'#e8b13a',pri:66,near:6});
 }
 
 /* ---------- scene objects (depth sorted) ---------- */
@@ -242,15 +240,15 @@ function staffOverlays(ctx){
   officeOverlay(ctx);
   const t=scene.t;
   for(const bid in S.fires){const L=LOTS[bid],f=S.fires[bid];if(!L.top) continue;const [sx,sy]=w2s(L.top[0],L.top[1]-26);if(sx<-60||sx>scene.w+60||sy<-40||sy>scene.h+40) continue;
-    const bob=Math.sin(t*6)*2;const r=pill(ctx,sx,sy+bob,`🔥 TAP! ${Math.ceil(f.hp)}`,{bg:'#d8261c',fg:'#fff',fs:12,stroke:'#ffd0a0',padX:11,padY:7});
-    const w=56;ctx.fillStyle='rgba(30,10,5,.7)';rr(ctx,sx-w/2,sy+bob+r[3]/2+3,w,5,2.5);ctx.fill();ctx.fillStyle='#ffb040';rr(ctx,sx-w/2+1,sy+bob+r[3]/2+4,(w-2)*Math.max(0,f.hp)/f.max,3,1.5);ctx.fill();
-    const tl=FIRE_BURN-f.t;if(f.eta>=0&&f.t<f.eta&&!(scene.ftruck&&scene.ftruck.bid===bid&&scene.ftruck.crew)) pill(ctx,sx,sy+bob+r[3]/2+17,`🚒 ${Math.ceil(f.eta-f.t)}s`,{fs:10,bg:'rgba(43,27,14,.75)'});
-    else if(f.eta<0) pill(ctx,sx,sy+bob+r[3]/2+17,`burns out in ${Math.ceil(tl)}s`,{fs:9.5,bg:'rgba(43,27,14,.6)'});
-    const k=(t*1.4)%1;ctx.strokeStyle=`rgba(255,90,40,${1-k})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy+bob+30,18+k*26,0,TAU);ctx.stroke();}
+    const r=pill(ctx,sx,sy,`🔥 TAP! ${Math.ceil(f.hp)}`,{bg:'#d8261c',fg:'#fff',fs:12,stroke:'#ffd0a0',padX:11,padY:7,pin:1,pri:100});
+    const w=56;ctx.fillStyle='rgba(30,10,5,.7)';rr(ctx,sx-w/2,sy+r[3]/2+3,w,5,2.5);ctx.fill();ctx.fillStyle='#ffb040';rr(ctx,sx-w/2+1,sy+r[3]/2+4,(w-2)*Math.max(0,f.hp)/f.max,3,1.5);ctx.fill();
+    const tl=FIRE_BURN-f.t;if(f.eta>=0&&f.t<f.eta&&!(scene.ftruck&&scene.ftruck.bid===bid&&scene.ftruck.crew)) pill(ctx,sx,sy+r[3]/2+17,`🚒 ${Math.ceil(f.eta-f.t)}s`,{fs:10,bg:'rgba(43,27,14,.75)',pri:98,near:3});
+    else if(f.eta<0) pill(ctx,sx,sy+r[3]/2+17,`burns out in ${Math.ceil(tl)}s`,{fs:9.5,bg:'rgba(43,27,14,.6)',pri:98,near:3});
+    const k=(t*1.4)%1;ctx.strokeStyle=`rgba(255,90,40,${1-k})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(sx,sy+30,18+k*26,0,TAU);ctx.stroke();}
   if(scene.fireOut){const L=LOTS[scene.fireOut.bid];if(L.top){const [sx,sy]=w2s(L.top[0],L.top[1]-20);const k=scene.fireOut.t/2.6;ctx.globalAlpha=Math.max(0,1-k);
     pill(ctx,sx,sy-k*40,(scene.fireOut.by==='tap'?'🧑‍🚒 Fire out! +':'🚒 Saved! +')+fmt(scene.fireOut.r),{bg:'#2f86d8',fg:'#fff',fs:13,stroke:'#cfe6ff',padX:13,padY:8});ctx.globalAlpha=1;}}
-  if(!stationLvl()&&stationVisible()&&STATION.top){const [sx,sy]=w2s(STATION.top[0],STATION.top[1]);if(sx>-80&&sx<scene.w+80&&sy>-40&&sy<scene.h+40){const c=stationCost(),can=S.coins+1e-9>=c,bob=can?Math.sin(t*4)*2.5:0;
-    pill(ctx,sx,sy-12+bob,'🚒 Fire Station',{bg:can?'#d8261c':'rgba(43,27,14,.75)',fg:'#fff',fs:11,stroke:can?'#ffd0a0':null});pill(ctx,sx,sy+8+bob,fmt(c),{icon:'coin',bg:'#fff6e0',fg:can?'#3b7f27':'#8a6a40',fs:10.5,stroke:can?'#4fa633':'#d9b98a'});}}
+  if(!stationLvl()&&stationVisible()&&STATION.top){const [sx,sy]=w2s(STATION.top[0],STATION.top[1]);    if(sx>-80&&sx<scene.w+80&&sy>-40&&sy<scene.h+40){const c=stationCost(),can=S.coins+1e-9>=c;
+    pill(ctx,sx,sy-14,'🚒 Fire Station',{bg:can?'#d8261c':'rgba(43,27,14,.75)',fg:'#fff',fs:11,stroke:can?'#ffd0a0':null,pri:can?80:58});pill(ctx,sx,sy+12,fmt(c),{icon:'coin',bg:'#fff6e0',fg:can?'#3b7f27':'#8a6a40',fs:10.5,stroke:can?'#4fa633':'#d9b98a',pri:can?78:56});}}
   for(const fx of scene.mgrFx){const L=LOTS[fx.bid];if(!L.top) continue;const [sx,sy]=w2s(L.top[0],L.top[1]);const k=fx.t/1.8;ctx.globalAlpha=Math.max(0,1-k*k);
     pill(ctx,sx+22,sy-6-k*30,'🎲 ×2',{bg:'#9a4ad8',fg:'#fff',fs:11,stroke:'#e8d0ff'});ctx.globalAlpha=1;}
 }
