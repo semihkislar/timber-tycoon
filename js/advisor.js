@@ -106,15 +106,16 @@ function advBadge(ctx,id,sx,sy,t,o){o=o||{};
   const w=advWait(id);if(!w) return false;const R=RMAP[w.k],ic=R?R.icon:'⏳',bad=w.bad;
   const z=scene.cam.z/Math.max(1e-6,scene.cam.fitZ), sel=scene.hover===id||sheetBld===id;
   if(!sel&&typeof dcCalm==='function'&&dcCalm()){const allow=advCalmAllow();if(!(w.bad&&!w.spare&&allow[id])){scene.dcHid++;scene.dcAdv++;return false;}}   // v2.48: spare, mild, and every bottleneck but the worst one wait until you zoom in
-  const by=sy-8+(bad?Math.sin(t*4)*2.5:0);
+  const by=sy-8;   // v2.65.2: no bob — the label pass keeps a settled frame in one cached layout
   if(!o.compact&&!advPhone()&&z>=.95||sel){   // desktop (or the selected building): a short readable pill
-    pill(ctx,sx,by,w.spare?`♻ ${ic} spare ${R?R.name.toLowerCase():'input'} · ${Math.round(w.fs*100)}%`:`⏳ ${ic} ${R?R.name:'input'}${bad?' · '+Math.round(w.fs*100)+'%':''}`,{fs:sel?11.5:10.5,bg:w.spare?'#7a6a4a':bad?'#c4463d':'#c98a1e',fg:'#fff',stroke:bad?'#ffd2cc':'#ffe6b0',padX:12,padY:7});
+    pill(ctx,sx,by,w.spare?`♻ ${ic} spare ${R?R.name.toLowerCase():'input'} · ${Math.round(w.fs*100)}%`:`⏳ ${ic} ${R?R.name:'input'}${bad?' · '+Math.round(w.fs*100)+'%':''}`,{fs:sel?11.5:10.5,bg:w.spare?'#7a6a4a':bad?'#c4463d':'#c98a1e',fg:'#fff',stroke:bad?'#ffd2cc':'#ffe6b0',padX:12,padY:7,pri:76,near:4});
     return true;}
-  // phones / zoomed out: a calm round badge with the input's icon; only real starvation is red and bobs
+  // phones / zoomed out: a calm round badge with the input's icon; only real starvation is red
   const r=bad?11:9;ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(sx,by+2,r,0,TAU);ctx.fill();
   ctx.fillStyle=w.spare?'#8a7a56':bad?'#e8473c':'#e3a32a';ctx.beginPath();ctx.arc(sx,by,r,0,TAU);ctx.fill();
   ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
   ctx.font=`${bad?12:10}px system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';ctx.fillText(ic,sx,by+1);
+  if(typeof lbObstacle==='function') lbObstacle(sx-r,by-r,r*2,r*2);
   return true;
 }
 /* ---- jump ping: a ring on the building the advisor sent you to ---- */

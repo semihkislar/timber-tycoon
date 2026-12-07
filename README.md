@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.65.1-6b8e23" alt="version 2.65.1">
+  <img src="https://img.shields.io/badge/version-2.65.2-6b8e23" alt="version 2.65.2">
   <img src="https://img.shields.io/badge/platform-browser%20%7C%20mobile%20%7C%20PWA-8b5a2b" alt="platform">
   <img src="https://img.shields.io/badge/no%20install-play%20in%20browser-2e7d32" alt="no install">
 </p>
@@ -30,14 +30,15 @@ No download or account needed. It runs in any modern browser, plays well on phon
 
 ## ✨ Highlights
 
-### New in v2.65.1: Test stability
-Cargo drones wait for a free pad instead of setting down on each other. The checks that watch double-tap, Supply Flow, the Log Yard tap and the order timer no longer fail at random. Prices and the look of the yard are unchanged.
+### New in v2.65.2: Scene labels
+On a full factory, a building's level and its production chip sit in their own places, and the notes by the Research Lab no longer pile up. Prices, recipes and the opening of a run are unchanged.
 
 <img src="screenshots/highlights/premium.png" alt="The Premium row: isometric paving and a distinct facade on every workshop" width="720">
 
 ### Recent releases
 | Version | Feature | What it does |
 |---|---|---|
+| **v2.65.1** | ✅ **Test stability** | Cargo drones wait for a free pad, and the checks that watch double-tap, Supply Flow, the Log Yard tap and the order timer no longer fail at random. |
 | **v2.65** | 🏭 **The Premium row, finished** | The Premium workshops stand on the same isometric paving as the rest of the yard, and each one has its own roof, walls and door. |
 | **v2.64** | 🏭 **Room to play** | The rows stand further apart and Phase 3 spreads over two columns. The Log Yard holds 10 minutes of logs, the village asks for goods, and every building has a Flow tab. |
 | **v2.63** | 🧢 **A focus for each foreman** | A phase foreman can switch from Speed to Thrift (less input) or Safety (fewer fires and shorter breakdowns). With a foreman in every phase, a skill-10 worker can become Plant Manager. |

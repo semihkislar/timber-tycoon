@@ -296,8 +296,8 @@ function fmTagsDraw(ctx){
     const y=s[1]-62*z;
     if(s[0]<-80||s[0]>scene.w+80||y<-40||y>scene.h+40) continue;
     const name=(w.name||(plant?'Manager':'Foreman')).split(' ')[0];
-    if(plant) pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#f7fbff',fg:'#1e3348',stroke:'#9eb4cc',lw:1.5,padX:8,padY:3});
-    else pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#fff8e4',fg:'#3a2410',stroke:'#e0b040',lw:1.5,padX:8,padY:3});
+    if(plant) pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#f7fbff',fg:'#1e3348',stroke:'#9eb4cc',lw:1.5,padX:8,padY:3,pri:36,stick:1});
+    else pill(ctx,s[0],y,name,{lo:1,fs:10,bg:'#fff8e4',fg:'#3a2410',stroke:'#e0b040',lw:1.5,padX:8,padY:3,pri:36,stick:1});
     FM.drawn++;
   }
 }
