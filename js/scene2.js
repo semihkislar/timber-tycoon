@@ -54,6 +54,7 @@ function drawGround(ctx,x0,y0,x1,y1){
         ctx.strokeStyle='rgba(120,110,95,.22)';ctx.lineWidth=1;ctx.beginPath();
         let p=P(i+.5,j),q=P(i+.5,j+1);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);p=P(i,j+.5);q=P(i+1,j+.5);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();
       } else if(h>.7){const [x,y]=P(i+h*.8,j+.3+h*.4);ell(ctx,x,y,1.8,1.1,'rgba(120,90,50,.35)');ell(ctx,x+5,y+2,1.1,.7,'rgba(120,90,50,.3)');}
+      if(typeof ydWearMark==='function') ydWearMark(ctx,i,j,lane);
     }
     // tile grid
     ctx.strokeStyle='rgba(120,85,40,.12)';ctx.lineWidth=1;ctx.beginPath();
@@ -105,6 +106,7 @@ function drawGround(ctx,x0,y0,x1,y1){
   ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=3;ctx.beginPath();
   for(let j=19.2+DKJ;j<23+DKJ;j+=.55){const a=P(29.05,j),b=P(29.75,j);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}ctx.stroke();
   // decorations
+  if(typeof ydGrassDraw==='function') ydGrassDraw(ctx,x0,y0,x1,y1);
   for(const d of scene.deco){
     const [x,y]=P(d.i,d.j); if(x<x0-20||x>x1+20||y<y0-20||y>y1+20) continue;
     if(d.t==='rock'){ell(ctx,x+2,y+2,6*d.s,3*d.s,'rgba(30,40,10,.2)');ell(ctx,x,y,5.5*d.s,3.6*d.s,'#9a9890');ell(ctx,x-1.2*d.s,y-1.2*d.s,3.4*d.s,2*d.s,'#c4c2ba');}
@@ -195,7 +197,7 @@ function drawGroundLayer(ctx,vx0,vy0,vx1,vy1,force){
   o.setTransform(m.a,m.b,m.c,m.d,m.e,m.f);
 }
 function drawChunks(ctx,vx0,vy0,vx1,vy1,force,paint){
-  const tier=S.tree*10+SEAS, boot=!!scene.groundBoot;
+  const tier=S.tree*10+SEAS+(typeof ydChunkTag==='function'?ydChunkTag():0), boot=!!scene.groundBoot;
   if(scene.chunkTier!==tier){scene.chunks.clear();scene.chunkTier=tier; if(!boot) force=true;}
   // v2.53: the first view used a 99-chunk budget in one turn. It now uses the zoom budget (one chunk a frame).
   const cs=chunkScale(), pacing=!force&&(boot||camZooming()); let budget=force?99:pacing?1:2;

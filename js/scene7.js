@@ -53,6 +53,7 @@ function drawPremGround(ctx,x0,y0,x1,y1){
     if(lane){ctx.strokeStyle='rgba(120,96,60,.22)';ctx.lineWidth=1;ctx.beginPath();
       let p=P(i+.5,j),q=P(i+.5,j+1);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);p=P(i,j+.5);q=P(i+1,j+.5);ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}
     else if(open&&h>.8&&SEAS!==3){const [x,y]=P(i+.3+h*.35,j+.45);ell(ctx,x,y,1.5,.9,'rgba(90,70,40,.26)');}
+    if(open&&typeof ydWearMark==='function') ydWearMark(ctx,i,j,lane);
   }
   ctx.strokeStyle=open?'rgba(120,90,50,.16)':'rgba(110,95,70,.14)';ctx.lineWidth=1;ctx.beginPath();
   for(const [i,j] of tiles){const a=P(i,j),b=P(i+1,j),c=P(i,j+1);ctx.moveTo(c[0],c[1]);ctx.lineTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}
