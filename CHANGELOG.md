@@ -5,6 +5,22 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.66] — 2026-12-08
+
+**Yard detail.** The late-game yard is no longer a bare paved band. Each built workshop keeps a small stack of its own goods, the fence has hedges, planters and benches, and a pickup, a hand cart and a pallet jack sit in the empty bays. Prices, recipes and the opening of a run are unchanged. A save from v2.65.2 still loads. Logs stay raw material and are never sold.
+
+### Added
+- **Workshop stacks** (`js/yarddecor.js`). A built Phase 1, Phase 2 or Premium workshop gets a pallet and a few crates in that building's product colour. They appear only once the workshop is built, and they grow in four steps as the level crosses a milestone (the same idea as a stock rack's fill steps).
+- **Fence-side greenery and parked pieces.** Low hedges, planters and benches follow the inside of the Premium fence. A pickup, a hand cart and a pallet jack sit in open bays. A lamp and a bin stand on the cleared grass by the fence. Worn paving is a slightly darker tint between each door and the aisle. Grass tufts and a few rocks fill the empty grass margin.
+- The stacks, greenery and vehicles are cached pictures (`liveSprite`, ids `ydc:` and `yds:`). The worn tint and the grass are painted into the ground chunks (`ydChunkTag`). A settled frame only blits them. Low graphics skips the extras. The late-game phone fit view skips the sprites, so they stay off the bottom bar.
+- `test/v266.py`, run by the pull-request check. Release shots in `screenshots/history/v2.66/`.
+
+### Changed
+- `tools/bench.py` late-game frame cost, average ms, before → after: day-fit 14.94 → 14.43, day-zoom 8.83 → 9.08, night-fit 17.06 → 17.36, night-zoom 12.14 → 12.00. The same view with the props switched off is 5.80 ms against 5.90 ms with them on.
+
+### Unchanged
+Recipes, building costs, order rewards, and the first minutes of a run. A save from v2.65.2, v2.64.2, v2.63 or v2.24 still loads. Logs stay raw material and are never sold. Photo mode stays dropped.
+
 ## [2.65.2] — 2026-12-07
 
 **Scene labels.** On a full factory the level tag and the production chip of one building no longer cover each other, a Phase 1 chip no longer sits on the next roof, and the notes by the Research Lab no longer pile up. Prices, recipes and the opening of a run are unchanged. A save from v2.65.1 still loads. Logs stay raw material and are never sold.

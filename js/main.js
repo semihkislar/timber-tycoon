@@ -161,6 +161,7 @@ window.TT={get S(){return S;},set S(v){S=v;},GFX,gfxSet,gfxLow,gfxMode,simulate,
   // v2.7 forest / planting crew helpers
   PLANTERS,PMAP,buyPlanter,plCost,plRate,plantCap,fellDemand,forestPlots,forestEff,growMult,logRatePot:()=>{M=computeMods();return logRatePot();},forestState,FELL,FOREST_BASE,LAND_PER,planterPeople:()=>scene.planters||[],forestScreenAt:(i,j)=>{const p=P(i,j);return w2s(p[0],p[1]);},
   SPR,sprClear,shadeCacheSize:()=>_sh.size,
+  YD,ydInfo,ydAudit,ydSpritesOn,ydGroundOn,ydChunkTag,   // v2.66 yard detail
   canSell,saleValue,logCap,yardRun,yardFull,SAW_LOGS,sawByLogs,sawLogsOk,colCost,canFirstBuild,   // v2.20.1 logs are raw material
   // v2.9 mobile / camera helpers
   GI,flyTo,flyToWorld,camLimits,camBusy,camOut,focusLot,JUMPS,jumpTo,toggleJump,attentionList,nextAttention,autoFocus,SH,shSnaps,setSheetState,applySheetState,

@@ -224,6 +224,7 @@ function drawScene(dt){
     // v2.31 conveyor belts   // v2.20 factory tiers
   premDraw(ctx,objs,inView); staffDraw(ctx,objs,inView); techDraw(ctx,objs,inView); forestDraw(ctx,objs,inView); powerDraw(ctx,objs,inView); byDraw(ctx,objs,inView); if(typeof swDraw==='function') swDraw(ctx,objs,inView); if(typeof townDraw==='function') townDraw(ctx,objs,inView);   // v2.15 staff in the world · v2.55 village
   for(const L of lots){const o=stockObj(ctx,L);if(o) objs.push(o);}
+  if(typeof ydObjs==='function') ydObjs(ctx,objs,inView);   // v2.66 yard props, cached, skipped on Low and the late-game phone fit
   objs.sort((a,b)=>a.k-b.k);
   for(const o of objs) o.f();
   scene.objCount=objs.length;
