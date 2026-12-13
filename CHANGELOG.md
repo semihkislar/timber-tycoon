@@ -5,6 +5,19 @@ All notable changes to Timber Tycoon are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/).
 
+## [2.67] — 2026-12-13
+
+**Price audit.** After a Replant, costs and rewards are checked against forest value so nothing on a buy button comes back as pocket change. One line was still doing that. A save from v2.66 still loads. The first minutes of a run match v2.66. Logs stay raw material and are never sold.
+
+### Fixed
+- **The Loading Dock said "+0/s" after a Replant.** The dock's price already follows forest value (and, after a Replant, at least a short stretch of income). The benefit line under it did not. It multiplied 2% by the coins you were earning that second. A new run starts that number at zero, so the line read "≈ +0/s" beside a real price. Once forest value is above ×1, a quiet run uses the same income the price uses. If that 2% would still be only a fraction of a coin, the figure is left off instead of printing 0. A first run still shows the old line, including +0/s before the first sale. (`js/shipping.js`, `shDockPerSec`)
+
+### Added
+- `test/v267.py`, run by the pull-request check. It builds a late factory, Replants 1, 3 and 6 times, and compares every coin price, workstation, manager, foreman, order, daily, village request, seasonal contract and export reward with the same number on a first run. A price that does not grow with forest value fails the check. Research points, Seeds, village goodwill, the sale price of one good, and the 40-log first Sawmill stay as they were. Desktop click and iPhone 13 / Pixel 7 touch open Shipping and read the dock line. Release shots in `screenshots/history/v2.67/`.
+
+### Unchanged
+Recipes, building costs, order rewards, and the first minutes of a run. A save from v2.66, v2.65.2, v2.63 or v2.24 still loads. Logs stay raw material and are never sold. Photo mode stays dropped.
+
 ## [2.66] — 2026-12-08
 
 **Yard detail.** The late-game yard is no longer a bare paved band. Each built workshop keeps a small stack of its own goods, the fence has hedges, planters and benches, and a pickup, a hand cart and a pallet jack sit in the empty bays. Prices, recipes and the opening of a run are unchanged. A save from v2.65.2 still loads. Logs stay raw material and are never sold.
