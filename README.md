@@ -14,13 +14,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.66-6b8e23" alt="version 2.66">
+  <img src="https://img.shields.io/badge/version-2.67-6b8e23" alt="version 2.67">
   <img src="https://img.shields.io/badge/platform-browser%20%7C%20mobile%20%7C%20PWA-8b5a2b" alt="platform">
   <img src="https://img.shields.io/badge/no%20install-play%20in%20browser-2e7d32" alt="no install">
 </p>
 
 <p align="center">
-  <a href="https://semihkislar.github.io/timber-tycoon/"><img src="screenshots/highlights/desktop.png" alt="Timber Tycoon v2.66: the late-game factory" width="900"></a>
+  <a href="https://semihkislar.github.io/timber-tycoon/"><img src="screenshots/highlights/desktop.png" alt="Timber Tycoon v2.67: the late-game factory" width="900"></a>
 </p>
 
 No download or account needed. It runs in any modern browser, plays well on phones, and can be installed as an app
@@ -30,14 +30,13 @@ No download or account needed. It runs in any modern browser, plays well on phon
 
 ## ✨ Highlights
 
-### New in v2.66: Yard detail
-The paved yard is no longer bare. Each built workshop keeps a small stack of its own goods, the fence has hedges, planters and a bench, and a pickup, a cart and a pallet jack sit in the empty bays. Prices, recipes and the opening of a run are unchanged.
-
-<img src="screenshots/highlights/desktop-yard.png" alt="The late-game yard: lumber stacks, hedges and a parked pickup along the Premium row" width="720">
+### New in v2.67: Price audit
+After a Replant, a price that forgot to follow the forest showed up as pocket change. The Loading Dock's benefit line was the one that did: it read **+0/s** on a new run, because it looked only at the coins coming in that second, and a new run starts at zero. It now uses the same income the dock's price already uses. Buildings, upgrades, workstations, orders and contracts were checked the same way and already followed forest value. A first run is unchanged.
 
 ### Recent releases
 | Version | Feature | What it does |
 |---|---|---|
+| **v2.66** | 🪵 **Yard detail** | Each built workshop keeps a small stack of its own goods. The fence has hedges, planters and a bench, and a pickup, a cart and a pallet jack sit in the empty bays. |
 | **v2.65.2** | 🏷️ **Scene labels** | On a full factory, a building's level and its production chip sit in their own places, and the notes by the Research Lab no longer pile up. |
 | **v2.65.1** | ✅ **Test stability** | Cargo drones wait for a free pad, and the checks that watch double-tap, Supply Flow, the Log Yard tap and the order timer no longer fail at random. |
 | **v2.65** | 🏭 **The Premium row, finished** | The Premium workshops stand on the same isometric paving as the rest of the yard, and each one has its own roof, walls and door. |
@@ -74,6 +73,10 @@ The paved yard is no longer bare. Each built workshop keeps a small stack of its
 | **v2.34** | 🔗 **Order chains** | Clients bring three-step projects, such as the Royal Embassy library: archive paper → reading-room chairs → library cabinets. Each delivery unlocks a bigger step, and finishing all three pays a **30 % chain bonus**. |
 | **v2.33** | 🪞 **Veneer & Decor line** | The Veneer Panel Press (Phase 2) and the Decor Studio (Phase 3) turn spare veneer into veneered panels and decor furniture. They use only stock that no other line needs. |
 | **v2.30–2.32** | 🚜 **Logistics tiers** | **Forklift Depot** with calm forklifts (tier 1), **conveyor belts** across the lane (tier 2) and a **Drone Port** on the dock roof (tier 3). Each tier boosts output from the same inputs. |
+
+The yard from v2.66:
+
+<img src="screenshots/highlights/desktop-yard.png" alt="The late-game yard: lumber stacks, hedges and a parked pickup along the Premium row" width="720">
 
 ### The core game
 - 🏭 **Isometric production chain.** 6 kinds of collectors bring in logs for 22 buildings making 24 goods: planks, chips,

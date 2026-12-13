@@ -57,8 +57,24 @@ function shUpText(k){const s=S.ship;
   if(k==='fspd') return `bigger pallets${s.fspd>=3?' (double-stacked)':''} · loading ×${shLoadF().toFixed(2)}`;   // v2.30: loads, not speed
   return `${s.crane?'crane Lv '+s.crane:'no crane'} · loading ×${shLoadF().toFixed(2)} · contract rewards +${s.crane*20}%`;}
 /* what the next step of an upgrade gives, for the cost-vs-benefit line */
+/* v2.67: this line used the live sales rate. A Replant starts that rate at 0, so the button
+   said "≈ +0/s" next to a price that already follows forest value. Once forest value is above
+   ×1, a quiet run uses the same income reference as the price (mishInc). If that 2% is still
+   only a fraction of a coin, the figure is left off instead of printing 0. A first run (×1)
+   keeps the old line, including +0/s before the first sale. */
+function shDockPerSec(){
+  let rate=(coinRate>0&&isFinite(coinRate))?coinRate:0;
+  if(typeof cs==='function'&&cs()>1){
+    let inc=typeof mishInc==='function'?mishInc():2*cs();
+    if(!(inc>0)||!isFinite(inc)) inc=2*cs();
+    if(rate<inc) rate=inc;
+  }
+  return rate*.02/(1+shPremium());
+}
 function shNextGain(k){const s=S.ship,o=Object.assign({},s);
-  if(k==='dock'){return `+2% on every sale (≈ +${fmt(coinRate*.02/(1+shPremium()))}/s)${[3,7].includes(s.dock)?' · +1 bay':''}`;}
+  if(k==='dock'){const per=shDockPerSec();
+    const fig=(typeof cs==='function'&&cs()>1&&(!(per>=1)||fmt(per)==='0'))?'':` (≈ +${fmt(per)}/s)`;
+    return `+2% on every sale${fig}${[3,7].includes(s.dock)?' · +1 bay':''}`;}
   o[k]++;const a=shLoadF(s),b=shLoadF(o);return `loading ×${a.toFixed(2)} → ×${b.toFixed(2)}${k==='crane'?' · +20% contract rewards':''}${k==='fspd'?(s.fspd===2?' · double-stacked loads':' · bigger pallets'):''}`;}
 /* ---------- contracts ---------- */
 // v2.25: only products whose sales can carry a contract worth ≥ ORD_MIN_SEC s of income; the quantity never drops below
