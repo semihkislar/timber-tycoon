@@ -35,3 +35,5 @@ jobs:
         run: python3 test/v2652.py
       - name: Yard detail
         run: python3 test/v266.py
+      - name: Price audit
+        run: python3 test/v267.py

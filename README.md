@@ -38,10 +38,6 @@ After a Replant, a price that forgot to follow the forest showed up as pocket ch
 |---|---|---|
 | **v2.66** | 🪵 **Yard detail** | Each built workshop keeps a small stack of its own goods. The fence has hedges, planters and a bench, and a pickup, a cart and a pallet jack sit in the empty bays. |
 | **v2.65.2** | 🏷️ **Scene labels** | On a full factory, a building's level and its production chip sit in their own places, and the notes by the Research Lab no longer pile up. |
-
-The yard from v2.66:
-
-<img src="screenshots/highlights/desktop-yard.png" alt="The late-game yard: lumber stacks, hedges and a parked pickup along the Premium row" width="720">
 | **v2.65.1** | ✅ **Test stability** | Cargo drones wait for a free pad, and the checks that watch double-tap, Supply Flow, the Log Yard tap and the order timer no longer fail at random. |
 | **v2.65** | 🏭 **The Premium row, finished** | The Premium workshops stand on the same isometric paving as the rest of the yard, and each one has its own roof, walls and door. |
 | **v2.64** | 🏭 **Room to play** | The rows stand further apart and Phase 3 spreads over two columns. The Log Yard holds 10 minutes of logs, the village asks for goods, and every building has a Flow tab. |
@@ -77,6 +73,10 @@ The yard from v2.66:
 | **v2.34** | 🔗 **Order chains** | Clients bring three-step projects, such as the Royal Embassy library: archive paper → reading-room chairs → library cabinets. Each delivery unlocks a bigger step, and finishing all three pays a **30 % chain bonus**. |
 | **v2.33** | 🪞 **Veneer & Decor line** | The Veneer Panel Press (Phase 2) and the Decor Studio (Phase 3) turn spare veneer into veneered panels and decor furniture. They use only stock that no other line needs. |
 | **v2.30–2.32** | 🚜 **Logistics tiers** | **Forklift Depot** with calm forklifts (tier 1), **conveyor belts** across the lane (tier 2) and a **Drone Port** on the dock roof (tier 3). Each tier boosts output from the same inputs. |
+
+The yard from v2.66:
+
+<img src="screenshots/highlights/desktop-yard.png" alt="The late-game yard: lumber stacks, hedges and a parked pickup along the Premium row" width="720">
 
 ### The core game
 - 🏭 **Isometric production chain.** 6 kinds of collectors bring in logs for 22 buildings making 24 goods: planks, chips,
